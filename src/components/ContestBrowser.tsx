@@ -29,12 +29,12 @@ import { viradaEdition, viradaResultCandidates, isViradaContest, previousRegular
 export function useLatestContest(mode: Mode) {
   const special=mode==="megadavirada";
   const target=special?viradaResultCandidates()[0]?.contest:undefined;
-  const query = useGetDrawQuery({ mode, contest:target }, { refetchOnMountOrArgChange: 120,skip:special&&!target });
+  const query = useGetDrawQuery({ mode, contest:target }, { refetchOnMountOrArgChange: true,pollingInterval:60000,refetchOnFocus:true,skip:special&&!target });
   const latestOfficial = query.currentData;
   const previous = mode === "megasena" && latestOfficial && isViradaContest(latestOfficial.contest)
     ? previousRegularContest(latestOfficial.previousContest ? latestOfficial.previousContest + 1 : latestOfficial.contest)
     : undefined;
-  const regularQuery = useGetDrawQuery({mode, contest:previous}, {skip:!previous});
+  const regularQuery = useGetDrawQuery({mode, contest:previous}, {skip:!previous,refetchOnMountOrArgChange:true,pollingInterval:60000});
   const cached = useAppSelector((s) =>
     Object.values(s.vault.draws)
       .filter((d) => (special?d.mode==="megasena"&&isViradaContest(d.contest):d.mode===mode&&contestMatchesMode(mode,d.contest)) && d.source !== "manual")
