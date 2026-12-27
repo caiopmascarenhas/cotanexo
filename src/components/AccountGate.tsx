@@ -1,6 +1,6 @@
 import {useEffect,useState} from "react";
 import type {Session} from "@supabase/supabase-js";
-import {TicketCheck} from "lucide-react";
+import {TicketCheck,LoaderCircle} from "lucide-react";
 import {useTranslation} from "react-i18next";
 import {supabase,recoveryLink} from "../services/supabase";
 import CloudAuthForm from "./CloudAuthForm";
@@ -21,10 +21,11 @@ export default function AccountGate(){
   });
   return()=>subscription.unsubscribe();
  },[]);
+ if(!ready)return <main className="account-page account-loading" role="status" aria-label={t("Aguarde…")}><LoaderCircle size={32} aria-hidden="true"/></main>;
  if(ready&&session&&!recovery)return <AccountWorkspace key={session.user.id} user={session.user}/>;
  return <main className="account-page"><section className="panel account-card">
  <div className="account-brand"><span className="logo"><TicketCheck size={30}/></span><strong>CotaNexo</strong></div>
- {!ready?<p role="status">{t("Aguarde…")}</p>:<><h1>{t(recovery&&session?"Nova senha":"Sua conta CotaNexo")}</h1><p>{t("Organize seus jogos e bolões com segurança, em qualquer dispositivo.")}</p>
- <CloudAuthForm recover={recovery&&!!session} onCompleted={()=>setRecovery(false)}/></>}
+ <><h1>{t(recovery&&session?"Nova senha":"Sua conta CotaNexo")}</h1><p>{t("Organize seus jogos e bolões com segurança, em qualquer dispositivo.")}</p>
+ <CloudAuthForm recover={recovery&&!!session} onCompleted={()=>setRecovery(false)}/></>
  </section></main>;
 }
