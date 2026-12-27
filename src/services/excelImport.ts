@@ -2,7 +2,7 @@ import { LocalizedError, messageFromError, type LocalizedMessage } from "../i18n
 import i18n from "../i18n";
 import "./ExcelImport/ExcelImport.i18n";
 const t=(key:string,options?:Record<string,unknown>)=>i18n.t(key,{...options,ns:"services.excelImport"});
-import { gameSchema, modes, modeKeys, type Game, type Mode } from "../domain/lotteries";
+import { gameSchema, displayMode, modes, modeKeys, type Game, type Mode } from "../domain/lotteries";
 
 type Sheet = { SheetNames: string[]; Sheets: Record<string, unknown> };
 type Excel = {
@@ -29,7 +29,7 @@ export type ExcelDraft = { mode?: Mode; contest?: number; numbers: string; cost?
 export type ExcelRow = { id: string; label: string; draft?: ExcelDraft; fingerprint?: string; sourceName?:string; suggestedMode?: Mode; suggestedContest?: number; error?: LocalizedMessage; rowNumber?: number };
 export type ExcelBatch = { rows: ExcelRow[]; participants: string[]; name: string };
 import { fileFingerprint } from "./localVault";
-import { toDateInput } from "../domain/contests";
+import { toDateInput, contestMatchesMode, knownContestDate } from "../domain/contests";
 import { viradaEditions } from "../domain/megaVirada";
 
 const keys = {
@@ -97,8 +97,10 @@ export function parseExcelSheet(file: string, name: string, rows: unknown[][]): 
     const explicitGame = columns.some(c => keys.numbers.includes(c)) || numberCols.length > 0;
     // Participant and summary tabs are not games; explicit game rows remain editable even when malformed.
     if (!numbers && !explicitGame && !text(get(row,"contest")) && row.filter(v=>/^\d{1,2}$/.test(text(v))).length<3) continue;
-    const mode = parseMode(get(row,"mode"));
+    const declaredMode = parseMode(get(row,"mode"));
     const contest = Number(get(row,"contest")) || undefined;
+    // Official spreadsheet exports use the general Mega-Sena name for special draws.
+    const mode = declaredMode === "megasena" && contest ? displayMode(declaredMode,contest) : declaredMode;
     result.push({ id: crypto.randomUUID(), label: file+" / "+name, rowNumber: header+i+2, suggestedMode:modeHint,suggestedContest:edition?.contest,
       draft: {mode,contest,numbers,cost:parseAmount(get(row,"cost")),date:toDateInput(text(get(row,"date"))),drawDate:toDateInput(text(get(row,"drawDate"))),note:text(get(row,"note"))} });
   }
@@ -115,8 +117,9 @@ export function completeExcelRow(row: ExcelRow, defaults: Partial<ExcelDraft>): 
   if (!row.draft) return;
   const d = row.draft;
   const mode = d.mode ?? defaults.mode, contest = d.contest ?? defaults.contest;
+  if (!mode || !contest || !contestMatchesMode(mode,contest)) return;
   const matching = (!d.mode || d.mode === defaults.mode || ([d.mode,defaults.mode].every(m=>m==="megasena"||m==="megadavirada"))) && (!d.contest || d.contest === defaults.contest);
-  const drawDate = d.drawDate || (matching ? defaults.drawDate : "") || "";
+  const drawDate = d.drawDate || (matching ? defaults.drawDate : "") || knownContestDate(mode,contest) || "";
   const date = d.date || defaults.date || drawDate;
   if (!toDateInput(date)) return;
   const parsed = gameSchema.safeParse({ id:row.id, mode,contest,numbers:parseNumbers(d.numbers),cost:d.cost ?? defaults.cost,date,drawDate:drawDate||undefined,note:d.note,extra:"",source:"manual",sourceFingerprint:row.fingerprint,sourceName:row.sourceName,createdAt:new Date().toISOString() });

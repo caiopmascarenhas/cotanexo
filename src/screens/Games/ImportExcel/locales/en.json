@@ -51,5 +51,6 @@
   "participantCost": "Amount contributed",
   "contributionTotal": "Contributions: {{entered}} of {{total}}. Amounts must add up to the game costs.",
   "fileDuplicates": "{{count}} previously recorded file(s) were skipped.",
-  "allowReimport": "Allow reimporting previously recorded files"
+  "allowReimport": "Allow reimporting previously recorded files",
+  "contestMismatch": "This draw does not belong to the selected lottery. Choose the corresponding Mega-Sena or Mega da Virada."
 }

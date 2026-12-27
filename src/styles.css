@@ -1412,3 +1412,24 @@ footer {
     font-size: 9px;
   }
 }
+
+/* Compact, accessible reimport preference; avoid the global full-width input geometry. */
+.reimport-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.reimport-option input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  flex: 0 0 20px;
+  padding: 0;
+  margin: 0;
+  accent-color: #255e42;
+}

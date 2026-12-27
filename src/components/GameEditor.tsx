@@ -21,7 +21,7 @@ import { saveGame, poolSelectors,gameSelectors,importSnapshot } from "../feature
 
 import { LoadingHint } from "./Skeleton/Skeleton";
 import ContestBrowser, { useLatestContest } from "./ContestBrowser";
-import { toDateInput, knownContestDate } from "../domain/contests";
+import { toDateInput, knownContestDate, contestMatchesMode } from "../domain/contests";
 import { useGetDrawQuery } from "../services/lotteryApi";
 import { duplicateGames, gameSignature } from "../domain/importIdentity";
 import { useAppSelector } from "../app/hooks";
@@ -53,7 +53,7 @@ export default function GameEditor({
   const existingGames=useAppSelector(s=>gameSelectors.selectAll(s.vault));
   const [duplicatesConfirmed,setDuplicatesConfirmed]=useState("");
   const [poolId, setPoolId] = useState(existing?.poolId ?? initialPoolId ?? "");
-  const [mode, setMode] = useState<Mode>((existing ? displayMode(existing.mode,existing.contest) : receipt?.parsed.mode) ?? "megasena"),
+  const [mode, setMode] = useState<Mode>((existing ? displayMode(existing.mode,existing.contest) : receipt?.parsed.mode ? displayMode(receipt.parsed.mode,Number(receipt.parsed.contest)) : undefined) ?? "megasena"),
     [contest, setContest] = useState<string | undefined>(
       existing ? String(existing.contest) : receipt?.parsed.contest,
     ),
@@ -80,6 +80,7 @@ export default function GameEditor({
   const { latest, upcoming, query: latestQuery } = useLatestContest(mode);
   const contestValue = contest ?? (upcoming ? String(upcoming.contest) : "");
   const contestNumber = Number(contestValue);
+  const contestConflict = contestNumber > 0 && !contestMatchesMode(mode,contestNumber);
   const cachedDraw = useAppSelector(
     (s) => s.vault.draws[key(mode, contestNumber)],
   );
@@ -90,14 +91,14 @@ export default function GameEditor({
     { mode, contest: lookupContest },
     {
       skip:
-        !lookupContest ||
+        contestConflict || !lookupContest ||
         lookupContest !== contestNumber ||
         lookupContest === upcoming?.contest ||
         (mode !== "megadavirada" && (!latest || lookupContest > latest.contest)) ||
         !!cachedDraw,
     },
   );
-  const derivedDate =
+  const derivedDate = contestConflict ? "" :
     contestNumber === upcoming?.contest
       ? upcoming.date
       : toDateInput(
@@ -119,6 +120,9 @@ export default function GameEditor({
     if (!drafts.length || !contestValue || !cost || !date) {
       setError({key:"required",ns:"screens.games.editor"});
       return;
+    }
+    if (!contestMatchesMode(mode,contestNumber)) {
+      setError({key:"contestMismatch",ns:"screens.games.editor"});return;
     }
     if (drafts.some(d => !validDraft(mode, d))) {
       setError({key:"complete",ns:"screens.games.editor"}); return;
@@ -198,6 +202,7 @@ export default function GameEditor({
                 setPickerVersion(v => v + 1);
               }
               setMode(nextMode);
+              setError(null);
               onModeChange?.(nextMode);
               setReview(false);
               setContest(undefined);
@@ -223,14 +228,14 @@ export default function GameEditor({
               value={contestValue}
               onChange={(e) => {
                 setContest(e.target.value);
+                setError(null);
                 setEnteredDrawDate(undefined);
               }}
               onBlur={() => {
                 const n = Number(contestValue);
-                const correctMode = displayMode(mode, n);
-                if (correctMode !== mode) setMode(correctMode);
-                setLookupContest(n || undefined);
+                setLookupContest(contestMatchesMode(mode,n) ? n : undefined);
               }}
+              aria-invalid={contestConflict}
               placeholder={t("example")}
             />
           </label>
@@ -244,6 +249,7 @@ export default function GameEditor({
             />
           </label>
         </div>
+        {contestConflict && <p className="error" role="alert">{t("contestMismatch")}</p>}
         <div className="form-grid contest-date-fields">
           <label>
             {t("draw")}
@@ -271,12 +277,15 @@ export default function GameEditor({
             key={mode}
             mode={mode}
             latest={latest}
+            upcoming={upcoming}
             loading={latestQuery.isFetching && !latest}
             error={latestQuery.isError && !latest}
             selected={contestNumber}
             compact
             onSelect={(selection) => {
+              if (!contestMatchesMode(mode,selection.contest)) return;
               setContest(String(selection.contest));
+              setError(null);
               setEnteredDrawDate(selection.date || undefined);
               setLookupContest(selection.contest);
               setShowContests(false);
@@ -340,7 +349,7 @@ export default function GameEditor({
             {formatMessage(error)}
           </p>
         )}
-        <button className="primary wide" disabled={disabled} type="submit">
+        <button className="primary wide" disabled={disabled || contestConflict} type="submit">
           <Plus size={19} />
           {duplicatesConfirmed?t("saveDuplicate"):existing ? t("saveEdit") : batch ? t("saveFile") : t("save")}
         </button>

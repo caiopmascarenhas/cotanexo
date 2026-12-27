@@ -2,12 +2,12 @@ import { useMemo, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { formatMessage, messageFromError, type LocalizedMessage } from "../i18n/messages";
 import "../screens/Games/ImportExcel/ImportExcel.i18n";
-import { formatDate, toDateInput } from "../domain/contests";
+import { formatDate, toDateInput, contestMatchesMode } from "../domain/contests";
 import { viradaEdition, viradaEditions } from "../domain/megaVirada";
 import { Select, DateField } from "./Pickers";
 import { useAppDispatch, useAppSelector } from "../app/hooks";
 import { poolSelectors, importSnapshot, gameSelectors } from "../features/vault";
-import { modes, modeKeys, money, key, type Mode } from "../domain/lotteries";
+import { modes, modeKeys, money, key, displayMode, type Mode } from "../domain/lotteries";
 import { poolSchema, type Participant } from "../domain/pools";
 import { downloadTemplate, readExcel, completeExcelRow, parseAmount, type ExcelRow, type ExcelDraft } from "../services/excelImport";
 import { gameSignature } from "../domain/importIdentity";
@@ -24,20 +24,17 @@ function ImportContest({mode,contest,setContest}: {mode:Mode;contest:number;setC
   const {t} = useTranslation("screens.games.importExcel");
   const [open,setOpen] = useState(false);
   const {latest,upcoming,query} = useLatestContest(mode);
-  const cached = useAppSelector(s=>s.vault.draws[key(mode,contest)]);
-  const edition = mode === "megadavirada" ? viradaEdition(contest) : undefined;
-  const specific = useGetDrawQuery({mode,contest},{skip:!contest || !!edition || !!cached || contest===upcoming?.contest || contest===latest?.contest});
-  const date = edition?.date || toDateInput(contest===upcoming?.contest ? upcoming.date : cached?.date || specific.currentData?.date || (contest===latest?.contest?latest.date:""));
+  const conflict = contest > 0 && !contestMatchesMode(mode,contest);
   return <>
     {mode === "megadavirada" ? <label>{t("drawNumber")}<Select value={contest||""} onChange={e=>{const ed=viradaEdition(Number(e.target.value));setContest(Number(e.target.value),ed?.date||"");}}>
       <option value="">{t("choose")}</option>{viradaEditions.map(ed=><option key={ed.contest} value={ed.contest}>{ed.year} · {ed.contest} · {formatDate(ed.date)}</option>)}
     </Select></label> : <>
-      <label>{t("drawNumber")}<input type="number" min="1" step="1" value={contest||""} onChange={e=>setContest(Number(e.target.value),"")}/></label>
+      <label>{t("drawNumber")}<input type="number" min="1" step="1" value={contest||""} aria-invalid={conflict} onChange={e=>setContest(Number(e.target.value),"")}/></label>
       <button type="button" className="secondary" onClick={()=>setOpen(v=>!v)}>{t("browseDraws")}</button>
-      {open && <ContestBrowser mode={mode} latest={latest} loading={query.isFetching} error={query.isError} selected={contest} compact onSelect={s=>{setContest(s.contest,s.date);setOpen(false);}}/>}
+      {open && <ContestBrowser mode={mode} latest={latest} upcoming={upcoming} loading={query.isFetching} error={query.isError} selected={contest} compact onSelect={s=>{setContest(s.contest,s.date);setOpen(false);}}/>}
     </>}
-    {date && <button type="button" className="secondary" onClick={()=>setContest(contest,date)}>{t("useDate",{date:formatDate(date)})}</button>}
-    {specific.isFetching && <small>{t("loadingDate")}</small>}
+    {conflict && <p role="alert" className="error">{t("contestMismatch")}</p>}
+
   </>;
 }
 export default function ExcelImport({ close, initialPoolId, createPool = false }: { close: () => void; initialPoolId?: string; createPool?: boolean }) {
@@ -67,12 +64,13 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
   const [contributions,setContributions]=useState<Record<string,string>>({});
   const [page,setPage]=useState(1);
   const [editing,setEditing]=useState<string|null>(null);
+  const contestConflict=!!mode&&contest>0&&!contestMatchesMode(mode,contest);
   const cached=useAppSelector(s=>mode&&contest?s.vault.draws[key(mode,contest)]:undefined);
-  const latest=useGetDrawQuery({mode:mode||"megasena"},{skip:!mode||!contest||mode==="megadavirada"});
+  const latest=useGetDrawQuery({mode:mode||"megasena"},{skip:contestConflict||!mode||!contest||mode==="megadavirada"});
   const edition=mode==="megadavirada"?viradaEdition(contest):undefined;
   const next=latest.currentData?.nextContest===contest?toDateInput(latest.currentData?.nextDate):"";
-  const specific=useGetDrawQuery({mode:mode||"megasena",contest},{skip:!mode||!contest||!!edition||!!cached||!!next});
-  const drawDate=manualDate||edition?.date||next||toDateInput(cached?.date||specific.currentData?.date);
+  const specific=useGetDrawQuery({mode:mode||"megasena",contest},{skip:contestConflict||!mode||!contest||!!edition||!!cached||!!next});
+  const drawDate=contestConflict?"":manualDate||edition?.date||next||toDateInput(cached?.date||specific.currentData?.date);
   const included=useMemo(()=>rows.filter(r=>!excluded.includes(r.id)&&r.draft),[rows,excluded]);
   const missing=included.filter(r=>r.draft?.cost===undefined);
   const knownCents=included.reduce((sum,r)=>sum+Math.round((r.draft?.cost??0)*100),0);
@@ -104,7 +102,7 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
     <div className="form report-form">
       <p>{t("hint")}</p>
       <button type="button" className="secondary wide" disabled={busy} onClick={()=>void run(downloadTemplate)}>{t("template")}</button>
-      <label className="check-row"><input type="checkbox" checked={allowReimport} onChange={e=>setAllowReimport(e.target.checked)}/>{t("allowReimport")}</label>
+      <label className="check-label reimport-option"><input type="checkbox" checked={allowReimport} disabled={busy} onChange={e=>setAllowReimport(e.target.checked)}/>{t("allowReimport")}</label>
       <label className="secondary file-btn">{t("select")}<input type="file" accept=".xlsx,.xls" multiple disabled={busy} onChange={e=>{
         const files=Array.from(e.target.files??[]);e.target.value="";if(!files.length)return;
         if(files.length>20){setError({key:"limit",ns:"screens.games.importExcel"});return;}
@@ -114,7 +112,7 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
           setFileDuplicates(duplicates);
           const batch=unique.length?await readExcel(unique):{rows:[],participants:[],name:""};setRows(batch.rows);setExcluded([]);setPage(1);setEditing(null);setName(batch.name);setPeople(batch.participants.map(newPerson));setContributionMode("equal");setContributions({});setEqualShares(true);setCost("");setCostType("unit");setPurchaseDate("");setManualDate("");
           const modesFound=[...new Set(batch.rows.flatMap(r=>(r.draft?.mode??r.suggestedMode)?[r.draft?.mode??r.suggestedMode!]:[]))], contests=[...new Set(batch.rows.flatMap(r=>(r.draft?.contest??r.suggestedContest)?[r.draft?.contest??r.suggestedContest!]:[]))];
-          setMode(modesFound.length===1?modesFound[0]:"");setContest(contests.length===1?contests[0]:0);
+          setMode(modesFound.length===1?(contests.length===1&&modesFound[0]==="megasena"?displayMode(modesFound[0],contests[0]):modesFound[0]):"");setContest(contests.length===1?contests[0]:0);
           setPool(initialPoolId??(createPool||batch.participants.length?NEW_POOL:""));
           if(!batch.rows.length)setError({key:"noGames",ns:"screens.games.importExcel"});
         }).finally(()=>setImportVersion(v=>v+1));
@@ -125,10 +123,11 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
       {!!rows.length&&<>
         <section className="game-card form">
           <h3>{t("completeData")}</h3><small>{t("defaultsHint")}</small>
-          <label>{t("lottery")}<Select value={mode} onChange={e=>{setMode(e.target.value as Mode|"");setContest(0);setManualDate("");}}>
+          <label>{t("lottery")}<Select value={mode} onChange={e=>{const next=e.target.value as Mode|"";setMode(next);if(!next||!mode||!["megasena","megadavirada"].includes(mode)||!["megasena","megadavirada"].includes(next)||!contestMatchesMode(next,contest)) {setContest(0);setManualDate("");}}}>
             <option value="">{t("choose")}</option>{[...modeKeys,"megadavirada" as const].map(m=><option key={m} value={m}>{modes[m].name}</option>)}
           </Select></label>
           {mode&&<ImportContest key={mode} mode={mode} contest={contest} setContest={(n,d)=>{setContest(n);setManualDate(d);}}/>}
+          {specific.isFetching&&!drawDate&&<small>{t("loadingDate")}</small>}
           <label>{t("drawDate")}<DateField type="date" value={drawDate} onChange={e=>setManualDate(e.target.value)}/></label>
           <label>{t("purchaseDate")}<DateField type="date" value={purchaseDate} onChange={e=>setPurchaseDate(e.target.value)}/><small>{t("purchaseHint")}</small></label>
           <label>{t("costType")}<Select value={costType} onChange={e=>setCostType(e.target.value)}><option value="unit">{t("unitCost")}</option><option value="total">{t("totalCost")}</option></Select></label>
@@ -160,11 +159,12 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
         {calculated.slice((current-1)*12,current*12).map(r=><article key={r.id} className="game-card form">
           <small>{r.label}{r.rowNumber?" / "+formatMessage({key:"row",ns:"services.excelImport",values:{number:r.rowNumber}}):""}</small>
           <label className="check-label"><input type="checkbox" checked={!excluded.includes(r.id)} onChange={e=>setExcluded(old=>e.target.checked?old.filter(id=>id!==r.id):[...old,r.id])}/>{t("include")}</label>
-          {r.game?<><b>{modes[r.game.mode].name} · {t("contest",{number:r.game.contest})}</b><Balls mode={r.game.mode} numbers={r.game.numbers}/><small>{money(r.game.cost)} · {formatDate(r.game.drawDate||r.game.date)}</small></>:<p className="error">{r.error?formatMessage(r.error):t("missingRow")}</p>}
+          {r.game?<><b>{modes[displayMode(r.game.mode,r.game.contest)].name} · {t("contest",{number:r.game.contest})}</b><Balls mode={r.game.mode} numbers={r.game.numbers}/><small>{money(r.game.cost)} · {formatDate(r.game.drawDate||r.game.date)}</small></>:<p className="error">{r.error?formatMessage(r.error):t("missingRow")}</p>}
           {r.draft&&<><button type="button" className="secondary" onClick={()=>setEditing(editing===r.id?null:r.id)}>{t(editing===r.id?"done":"editRow")}</button>
             {editing===r.id&&<>
-              <label>{t("lottery")}<Select value={r.draft.mode??""} onChange={e=>updateDraft(r.id,{mode:e.target.value as Mode||undefined,drawDate:""})}><option value="">{t("useDefault")}</option>{[...modeKeys,"megadavirada" as const].map(m=><option key={m} value={m}>{modes[m].name}</option>)}</Select></label>
+              <label>{t("lottery")}<Select value={r.draft.mode??""} onChange={e=>{const next=e.target.value as Mode||undefined;updateDraft(r.id,{mode:next,drawDate:""});}}><option value="">{t("useDefault")}</option>{[...modeKeys,"megadavirada" as const].map(m=><option key={m} value={m}>{modes[m].name}</option>)}</Select></label>
               <label>{t("drawNumber")}<input type="number" value={r.draft.contest??""} onChange={e=>updateDraft(r.id,{contest:Number(e.target.value)||undefined,drawDate:""})}/></label>
+              {(r.draft.mode||mode) && (r.draft.contest||contest)>0 && !contestMatchesMode((r.draft.mode||mode) as Mode,r.draft.contest||contest) && <p role="alert" className="error">{t("contestMismatch")}</p>}
               <label>{t("numbers")}<input value={r.draft.numbers} onChange={e=>updateDraft(r.id,{numbers:e.target.value})}/></label>
               <label>{t("unitCost")}<input inputMode="decimal" defaultValue={r.draft.cost??""} onBlur={e=>updateDraft(r.id,{cost:parseAmount(e.target.value)})}/></label>
               <label>{t("drawDate")}<DateField type="date" value={r.draft.drawDate} onChange={e=>updateDraft(r.id,{drawDate:e.target.value})}/></label>
@@ -173,7 +173,7 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
           </>}
         </article>)}
         <Pagination page={current} total={rows.length} size={12} onChange={setPage}/>
-        <button className="primary wide" disabled={busy||!selected.length||!!invalid.length||totalError||(pool===NEW_POOL&&(!parsedPool.success||customInvalid))} onClick={()=>{
+        <button className="primary wide" disabled={busy||contestConflict||!selected.length||!!invalid.length||totalError||(pool===NEW_POOL&&(!parsedPool.success||customInvalid))} onClick={()=>{
           const fresh=pool===NEW_POOL&&parsedPool.success?{...parsedPool.data,id:crypto.randomUUID()}:undefined;
           const poolId=fresh?.id||(pool&&pool!==NEW_POOL?pool:undefined);
           dispatch(importSnapshot({version:1,pools:fresh?[fresh]:[],draws:[],games:selected.map(r=>({...r.game!,poolId}))}));

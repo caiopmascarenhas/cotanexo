@@ -1,4 +1,4 @@
-import { viradaEdition, nextVirada, viradaResultCandidates } from "./megaVirada";
+import { viradaEdition, nextVirada, viradaResultCandidates, isViradaContest } from "./megaVirada";
 import { displayLocale, translate } from "../i18n/format";
 import type { Draw, Mode } from "./lotteries";
 
@@ -61,13 +61,27 @@ export function historicalNumbers(
   }).filter((n) => n > 0);
 }
 
+// UI validation is separate from canonical storage/CAIXA's shared Mega-Sena API.
+export function contestMatchesMode(mode: Mode, contest: number): boolean {
+  if (!Number.isInteger(contest) || contest < 1) return false;
+  if (mode === "megasena") return !isViradaContest(contest);
+  if (mode === "megadavirada") return isViradaContest(contest);
+  return true;
+}
+
 export function upcomingForMode(mode: Mode, draw?: Draw): ContestSelection | undefined {
   if(mode==="megadavirada"){const next=nextVirada(draw?.contest);return next?{contest:next.contest,date:next.date,status:"scheduled"}:undefined;}
-  return scheduledContest(draw);
+  const scheduled = scheduledContest(draw);
+  return scheduled && contestMatchesMode(mode, scheduled.contest) ? scheduled : undefined;
 }
 export function contestHistory(mode: Mode, latest: Draw | undefined, page: number, size = 5): number[] {
   if(mode==="megadavirada")return viradaResultCandidates().slice((page-1)*size,page*size).map(e=>e.contest);
-  return latest ? historicalNumbers(latest.contest, page, size, latest.previousContest) : [];
+  if (mode !== "megasena") return latest ? historicalNumbers(latest.contest, page, size, latest.previousContest) : [];
+  if (!latest || page < 1 || size < 1) return [];
+  // Filter before paging, so special draws never leave gaps or duplicate regular draws.
+  const all = historicalNumbers(latest.contest, 1, latest.contest, latest.previousContest)
+    .filter(n => contestMatchesMode(mode, n));
+  return all.slice((page - 1) * size, page * size);
 }
 export const knownContestDate = (mode: Mode, contest: number): string | undefined =>
   mode === "megasena" || mode === "megadavirada" ? viradaEdition(contest)?.date : undefined;

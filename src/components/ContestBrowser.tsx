@@ -16,6 +16,7 @@ import { type Draw, type Mode, key } from "../domain/lotteries";
 import {
   formatDate,
   contestHistory,
+  contestMatchesMode,
   upcomingForMode,
   knownContestDate,
   toDateInput,
@@ -23,22 +24,31 @@ import {
 } from "../domain/contests";
 import { ContestSkeleton, Skeleton } from "./Skeleton/Skeleton";
 import { Balls } from "./Shared";
-import { viradaEdition, viradaResultCandidates, isViradaContest } from "../domain/megaVirada";
+import { viradaEdition, viradaResultCandidates, isViradaContest, previousRegularContest } from "../domain/megaVirada";
 
 export function useLatestContest(mode: Mode) {
   const special=mode==="megadavirada";
   const target=special?viradaResultCandidates()[0]?.contest:undefined;
   const query = useGetDrawQuery({ mode, contest:target }, { refetchOnMountOrArgChange: 120,skip:special&&!target });
+  const latestOfficial = query.currentData;
+  const previous = mode === "megasena" && latestOfficial && isViradaContest(latestOfficial.contest)
+    ? previousRegularContest(latestOfficial.previousContest ? latestOfficial.previousContest + 1 : latestOfficial.contest)
+    : undefined;
+  const regularQuery = useGetDrawQuery({mode, contest:previous}, {skip:!previous});
   const cached = useAppSelector((s) =>
     Object.values(s.vault.draws)
-      .filter((d) => (special?d.mode==="megasena"&&isViradaContest(d.contest):d.mode===mode) && d.source !== "manual")
+      .filter((d) => (special?d.mode==="megasena"&&isViradaContest(d.contest):d.mode===mode&&contestMatchesMode(mode,d.contest)) && d.source !== "manual")
       .reduce<Draw | undefined>(
         (latest, d) => (!latest || d.contest > latest.contest ? d : latest),
         undefined,
       ),
   );
-  const latest = query.currentData ?? cached;
-  return { latest, upcoming: upcomingForMode(mode, latest), query };
+  const latest = latestOfficial && contestMatchesMode(mode,latestOfficial.contest)
+    ? latestOfficial : regularQuery.currentData ?? cached;
+  // The common API may return Virada as its latest draw. Its announced successor
+  // is still the next regular contest (if published); do not expose Virada itself.
+  const upcoming = upcomingForMode(mode, previous ? latestOfficial : latest);
+  return { latest, upcoming, query: previous ? regularQuery : query };
 }
 
 function ContestRow({
@@ -112,6 +122,7 @@ function ContestRow({
 export default function ContestBrowser({
   mode,
   latest,
+  upcoming,
   selected,
   onSelect,
   compact = false,
@@ -120,6 +131,7 @@ export default function ContestBrowser({
 }: {
   mode: Mode;
   latest?: Draw;
+  upcoming?: ContestSelection;
   selected?: number;
   onSelect: (s: ContestSelection) => void;
   compact?: boolean;
@@ -151,14 +163,14 @@ export default function ContestBrowser({
         const date = toDateInput(d.date);
         if (!date) throw Error("missing-draw-date");
         if (date.slice(0,7) < month) break;
-        if (date.startsWith(month)) matches.push(n);
+        if (date.startsWith(month) && contestMatchesMode(mode,n)) matches.push(n);
         n = d.previousContest && d.previousContest < n ? d.previousContest : n-1;
       }
       if (attempts >= 6000) setSearchError("limit");
     } catch { setSearchError("incomplete"); }
     finally { setFound(matches); setPage(1); setSearching(false); }
   }
-  const next = upcomingForMode(mode, latest);
+  const next = upcoming ?? upcomingForMode(mode, latest);
   const numbers = searching ? [] : found === null ? contestHistory(mode, latest, page) : found.slice((page-1)*5,page*5);
   const hasMore = found === null ? contestHistory(mode, latest, page + 1).length > 0 : found.length > page*5;
   return (

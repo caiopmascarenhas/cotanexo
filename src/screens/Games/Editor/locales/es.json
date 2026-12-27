@@ -31,5 +31,6 @@
   "verify": " Revisa los números y el importe antes de guardar.",
   "poolHint": "Vincula solo juegos del mismo comprobante colectivo. Introduce el importe total del juego.",
   "saveDuplicate": "Guardar de todos modos",
-  "duplicateCheck": "Ya existen juegos con los mismos números en este sorteo. Verifica antes de guardar."
+  "duplicateCheck": "Ya existen juegos con los mismos números en este sorteo. Verifica antes de guardar.",
+  "contestMismatch": "Este sorteo no pertenece a la modalidad seleccionada. Elige la Mega-Sena o Mega da Virada correspondiente."
 }

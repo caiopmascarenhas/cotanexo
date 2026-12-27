@@ -13,7 +13,6 @@ import {
 import { useGetDrawQuery } from "../services/lotteryApi";
 import {
   modeKeys,
-  displayMode,
   modes,
   key,
   money,
@@ -27,7 +26,7 @@ import { saveDraw } from "../features/vault";
 import { Balls, ModeTag, Modal } from "./Shared";
 import { ResultSkeleton, LoadingHint } from "./Skeleton/Skeleton";
 import ContestBrowser, { useLatestContest } from "./ContestBrowser";
-import { formatDate, knownContestDate } from "../domain/contests";
+import { formatDate, knownContestDate, contestMatchesMode } from "../domain/contests";
 export function ManualDraw({
   mode,
   contest,
@@ -49,6 +48,7 @@ export function ManualDraw({
         className="form"
         onSubmit={(e) => {
           e.preventDefault();
+          if (!contestMatchesMode(mode,Number(n))) { setError("contestMismatch");return; }
           const d = drawSchema.safeParse({
             mode,
             contest: Number(n),
@@ -166,6 +166,7 @@ export default function Results() {
     [input, setInput] = useState(""),
     [contest, setContest] = useState<number>(),
     [manual, setManual] = useState(false);
+  const contestConflict = !!input && !contestMatchesMode(mode,Number(input));
   const draws = useAppSelector((s) => s.vault.draws);
   const { latest, upcoming, query: latestQuery } = useLatestContest(mode);
   const future = !!contest && (contest === upcoming?.contest ||
@@ -204,7 +205,7 @@ export default function Results() {
         className="searchbar panel"
         onSubmit={(e) => {
           e.preventDefault();
-          if (input) setMode(displayMode(mode, Number(input)));
+          if (contestConflict) return;
           setContest(input ? Number(input) : undefined);
         }}
       >
@@ -232,10 +233,11 @@ export default function Results() {
             min="1"
             placeholder={t("label18")}
             value={input}
+            aria-invalid={contestConflict}
             onChange={(e) => setInput(e.target.value)}
           />
         </label>
-        <button className="primary" type="submit">
+        <button className="primary" type="submit" disabled={contestConflict}>
           <Search size={18} /> {t("label19")}
         </button>
         <button
@@ -252,6 +254,7 @@ export default function Results() {
           <RefreshCw size={20} />
         </button>
       </form>
+      {contestConflict && <p role="alert" className="error">{t("contestMismatch")}</p>}
       {upcoming && <article className="draw-card scheduled-card" style={{marginBottom:16}}>
         <div className="spread"><strong>{t("label21")}</strong><span className="status pending">{t("label22")}</span></div>
         <div className="spread"><ModeTag mode={mode}/><span>{t("label3")} {upcoming.contest}</span></div>
@@ -308,6 +311,7 @@ export default function Results() {
           key={mode}
           mode={mode}
           latest={latest}
+          upcoming={upcoming}
           loading={latestQuery.isFetching && !latest}
           error={latestQuery.isError && !latest}
           selected={contest ?? latest?.contest}

@@ -31,5 +31,6 @@
   "label29": "Estimativa divulgada pela Caixa:",
   "label30": "Resultado e premiação disponíveis somente após a apuração oficial.",
   "label31": "Último resultado",
-  "label32": "Resultado do concurso consultado"
+  "label32": "Resultado do concurso consultado",
+  "contestMismatch": "Esse concurso não pertence à modalidade selecionada. Selecione a Mega-Sena ou a Mega da Virada correspondente."
 }

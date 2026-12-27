@@ -51,5 +51,6 @@
   "participantCost": "Importe aportado",
   "contributionTotal": "Aportaciones: {{entered}} de {{total}}. Los importes deben sumar el coste de los juegos.",
   "fileDuplicates": "Se omitieron {{count}} archivo(s) ya registrados.",
-  "allowReimport": "Permitir reimportar archivos ya registrados"
+  "allowReimport": "Permitir reimportar archivos ya registrados",
+  "contestMismatch": "Este sorteo no pertenece a la modalidad seleccionada. Elige la Mega-Sena o Mega da Virada correspondiente."
 }

@@ -18,7 +18,15 @@ describe("assisted spreadsheet import",()=>{
   });
   it("reads packed numbers and explicit metadata, preserves valid cost and dates",()=>{
     const r=parseExcelSheet("x.xlsx","Jogos", [["Modalidade","Concurso","Dezenas","Valor","Data da compra"],["Mega-Sena",3100,"01-02-03-04-05-06","R$ 6,50","24/12/2026"]]);
-    expect(completeExcelRow(r.rows[0],{cost:10,drawDate:"2027-01-01",mode:"megasena",contest:3100})).toMatchObject({cost:6.5,date:"2026-12-24",drawDate:"2027-01-01"});
+    expect(completeExcelRow(r.rows[0],{cost:10,drawDate:"2027-01-01",mode:"megadavirada",contest:3100})).toMatchObject({cost:6.5,date:"2026-12-24",drawDate:"2027-01-01"});
+  });
+  it("rejects conflicting manual defaults and row overrides without losing explicitly recognized special contests",()=>{
+    const r=parseExcelSheet("x.xlsx","Jogos",[[1,2,3,4,5,6]]).rows[0];
+    const defaults={mode:"megasena" as const,contest:3100,cost:6,drawDate:"2027-01-01"};
+    expect(completeExcelRow(r,defaults)).toBeUndefined();
+    expect(completeExcelRow(r,{...defaults,mode:"megadavirada"})).toMatchObject({contest:3100});
+    expect(completeExcelRow({...r,draft:{...r.draft!,mode:"megasena",contest:3100}},{...defaults,mode:"megadavirada"})).toBeUndefined();
+    expect(completeExcelRow(r,{...defaults,mode:"megadavirada",contest:3099})).toBeUndefined();
   });
   it("reads participant-only sheets without inventing games",()=>{
     expect(parseExcelSheet("x.xlsx","Participantes",[["Nome"],["Jessica"],["Caio"]])).toEqual({rows:[],participants:["Jessica","Caio"]});

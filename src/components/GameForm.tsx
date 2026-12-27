@@ -115,7 +115,7 @@ export default function GameForm({ existing, initialPoolId, close }: {
           <button type="button" className="secondary wide" disabled={busy || pending > 0} onClick={() => setExcel(true)}>{t("excel")}</button>
           <div className="form-grid"><button className="secondary" disabled={busy||pending>0} onClick={()=>setTextOpen(v=>!v)}>{t("textImport")}</button><button className="secondary" disabled={busy||pending>0} onClick={()=>setQrOpen(true)}>{t("qrImport")}</button></div>
           {textOpen&&<div className="form"><label>{t("pasteText")}<textarea rows={5} maxLength={100000} value={rawText} onChange={e=>setRawText(e.target.value)}/></label><button className="primary" disabled={!rawText.trim()} onClick={()=>importText(rawText)}>{t("recognizeText")}</button></div>}
-          <label className="check-row"><input type="checkbox" checked={allowReimport} onChange={e=>setAllowReimport(e.target.checked)}/>{t("allowReimport")}</label>
+          <label className="check-label reimport-option"><input type="checkbox" checked={allowReimport} disabled={busy} onChange={e=>setAllowReimport(e.target.checked)}/>{t("allowReimport")}</label>
           {duplicateFiles>0&&<p className="notice warning">{t("duplicateFiles",{count:duplicateFiles})}</p>}
           {qrOpen&&<QRImport close={()=>setQrOpen(false)} onRead={text=>{setQrOpen(false);importText(text);}}/>}
           {progress && <div className="notice receipt-progress" role="status"><ScanLine size={20} /><span>{progress}</span></div>}

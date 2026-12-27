@@ -31,5 +31,6 @@
   "verify": " Confira as dezenas e o valor antes de salvar.",
   "poolHint": "Vincule apenas jogos do mesmo comprovante coletivo. Informe o valor integral do jogo.",
   "saveDuplicate": "Salvar mesmo assim",
-  "duplicateCheck": "Já existem jogos com as mesmas dezenas neste concurso. Verifique antes de salvar."
+  "duplicateCheck": "Já existem jogos com as mesmas dezenas neste concurso. Verifique antes de salvar.",
+  "contestMismatch": "Esse concurso não pertence à modalidade selecionada. Selecione a Mega-Sena ou a Mega da Virada correspondente."
 }

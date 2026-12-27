@@ -31,5 +31,6 @@
   "label29": "Estimate published by Caixa:",
   "label30": "Results and prizes are available only after official verification.",
   "label31": "Latest result",
-  "label32": "Selected draw result"
+  "label32": "Selected draw result",
+  "contestMismatch": "This draw does not belong to the selected lottery. Choose the corresponding Mega-Sena or Mega da Virada."
 }

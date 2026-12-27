@@ -51,5 +51,6 @@
   "participantCost": "Valor contribuído",
   "contributionTotal": "Contribuições: {{entered}} de {{total}}. Os valores devem somar o custo dos jogos.",
   "fileDuplicates": "{{count}} arquivo(s) já registrado(s) foram ignorados.",
-  "allowReimport": "Permitir reimportar arquivos já registrados"
+  "allowReimport": "Permitir reimportar arquivos já registrados",
+  "contestMismatch": "Esse concurso não pertence à modalidade selecionada. Selecione a Mega-Sena ou a Mega da Virada correspondente."
 }
