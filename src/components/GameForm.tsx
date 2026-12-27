@@ -92,8 +92,9 @@ export default function GameForm({ existing, initialPoolId, close }: {
   };
 
   if (excel) return <ExcelImport initialPoolId={initialPoolId} close={close} />;
+  if(qrOpen)return <QRImport close={()=>setQrOpen(false)} onRead={text=>{setQrOpen(false);importText(text);}}/>;
   return (
-    <Modal title={existing ? t("edit") : t("register")} close={requestClose}>
+    <Modal title={existing ? t("edit") : t("register")} close={requestClose} expanded>
       {!existing && (
         <>
           <div className="import-options batch-import-options">
@@ -117,7 +118,6 @@ export default function GameForm({ existing, initialPoolId, close }: {
           {textOpen&&<div className="form"><label>{t("pasteText")}<textarea rows={5} maxLength={100000} value={rawText} onChange={e=>setRawText(e.target.value)}/></label><button className="primary" disabled={!rawText.trim()} onClick={()=>importText(rawText)}>{t("recognizeText")}</button></div>}
           <label className="check-label reimport-option"><input type="checkbox" checked={allowReimport} disabled={busy} onChange={e=>setAllowReimport(e.target.checked)}/>{t("allowReimport")}</label>
           {duplicateFiles>0&&<p className="notice warning">{t("duplicateFiles",{count:duplicateFiles})}</p>}
-          {qrOpen&&<QRImport close={()=>setQrOpen(false)} onRead={text=>{setQrOpen(false);importText(text);}}/>}
           {progress && <div className="notice receipt-progress" role="status"><ScanLine size={20} /><span>{progress}</span></div>}
           {error && <p role="alert" className="error">{formatMessage(error)}</p>}
           {items.length > 0 && (
