@@ -105,3 +105,13 @@
 @keyframes sheet-in { from {transform:translateY(100%);} to {transform:translateY(0);} }
 @keyframes sheet-out { to {transform:translateY(100%);} }
 @media (prefers-reduced-motion:reduce) { .modal-panel,.modal-layer-closing .modal-panel { animation:none; } }
+
+
+/* Async imports need a definite sheet height, not the initial compact content size. */
+.modal-panel-expanded {
+  height: 100%;
+  max-height: 100%;
+}
+.modal-panel-expanded .modal-body {
+  overflow-anchor: none;
+}

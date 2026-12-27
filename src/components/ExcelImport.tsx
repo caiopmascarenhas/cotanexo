@@ -46,6 +46,7 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
   const [rows,setRows]=useState<ExcelRow[]>([]);
   const [excluded,setExcluded]=useState<string[]>([]);
   const [busy,setBusy]=useState(false);
+  const [importVersion,setImportVersion]=useState(0);
   const [error,setError]=useState<LocalizedMessage|null>(null);
   const [mode,setMode]=useState<Mode| "">("");
   const [contest,setContest]=useState(0);
@@ -91,19 +92,20 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
   const updateDraft=(id:string,patch:Partial<ExcelDraft>)=>setRows(old=>old.map(r=>r.id===id&&r.draft?{...r,draft:{...r.draft,...patch}}:r));
   const updatePerson=(id:string,patch:Partial<Participant>)=>setPeople(old=>old.map(p=>p.id===id?{...p,...patch}:p));
   async function run(action:()=>Promise<void>){setBusy(true);setError(null);try{await action();}catch(e){setError(messageFromError(e,{key:"error",ns:"screens.games.importExcel"}));}finally{setBusy(false);}}
-  return <Modal title={t("title")} close={()=>{if(!busy)close();}}>
+  return <Modal title={t("title")} expanded={importVersion>0} scrollResetKey={importVersion} close={()=>{if(!busy)close();}}>
     <div className="form report-form">
       <p>{t("hint")}</p>
       <button type="button" className="secondary wide" disabled={busy} onClick={()=>void run(downloadTemplate)}>{t("template")}</button>
       <label className="secondary file-btn">{t("select")}<input type="file" accept=".xlsx,.xls" multiple disabled={busy} onChange={e=>{
         const files=Array.from(e.target.files??[]);e.target.value="";if(!files.length)return;
         if(files.length>20){setError({key:"limit",ns:"screens.games.importExcel"});return;}
+        setImportVersion(v=>v+1);
         void run(async()=>{const batch=await readExcel(files);setRows(batch.rows);setExcluded([]);setPage(1);setEditing(null);setName(batch.name);setPeople(batch.participants.map(newPerson));setContributionMode("equal");setContributions({});setEqualShares(true);setCost("");setCostType("unit");setPurchaseDate("");setManualDate("");
           const modesFound=[...new Set(batch.rows.flatMap(r=>(r.draft?.mode??r.suggestedMode)?[r.draft?.mode??r.suggestedMode!]:[]))], contests=[...new Set(batch.rows.flatMap(r=>(r.draft?.contest??r.suggestedContest)?[r.draft?.contest??r.suggestedContest!]:[]))];
           setMode(modesFound.length===1?modesFound[0]:"");setContest(contests.length===1?contests[0]:0);
           setPool(initialPoolId??(createPool||batch.participants.length?NEW_POOL:""));
           if(!batch.rows.length)setError({key:"noGames",ns:"screens.games.importExcel"});
-        });
+        }).finally(()=>setImportVersion(v=>v+1));
       }}/></label>
       {busy&&<ResultSkeleton/>}
       {error&&<p className="error" role="alert">{formatMessage(error)}</p>}

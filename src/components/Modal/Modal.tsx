@@ -24,6 +24,8 @@ type ModalProps = {
   close: () => void;
   children: ReactNode;
   size?: "standard" | "wide" | "compact";
+  expanded?: boolean;
+  scrollResetKey?: number;
 };
 
 const Modal: FC<ModalProps> = ({
@@ -31,11 +33,14 @@ const Modal: FC<ModalProps> = ({
   close,
   children,
   size = "standard",
+  expanded = false,
+  scrollResetKey,
 }) => {
   const {t}=useTranslation("components.modal");
   const titleId = useId();
   const layerRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef(close);
   const pointerOnBackdrop = useRef(false);
@@ -45,6 +50,24 @@ const Modal: FC<ModalProps> = ({
   useLayoutEffect(() => {
     closeRef.current = close;
   }, [close]);
+
+  const syncViewport = useCallback(() => {
+    const layer = layerRef.current;
+    const viewport = window.visualViewport;
+    if (!layer || !viewport) return;
+    layer.style.setProperty("--modal-viewport-height", `${viewport.height}px`);
+    layer.style.setProperty("--modal-viewport-top", `${viewport.offsetTop}px`);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!expanded || !scrollResetKey) return;
+    syncViewport();
+    closeButtonRef.current?.focus({ preventScroll: true });
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+    // The native file picker may restore the visual viewport after React renders.
+    const frame = requestAnimationFrame(syncViewport);
+    return () => cancelAnimationFrame(frame);
+  }, [expanded, scrollResetKey, syncViewport]);
 
   const requestClose = useCallback(() => {
     if (timer.current !== null) return;
@@ -89,15 +112,15 @@ const Modal: FC<ModalProps> = ({
         (getFocusableElements(panel)[0] ?? panel).focus({ preventScroll: true });
     };
     const viewport = window.visualViewport;
-    const resize = () => {
-      if (!viewport) return;
-      layer.style.setProperty("--modal-viewport-height", `${viewport.height}px`);
-      layer.style.setProperty("--modal-viewport-top", `${viewport.offsetTop}px`);
-    };
+    const resize = syncViewport;
     document.addEventListener("keydown", onKey);
     document.addEventListener("focusin", onFocus);
     viewport?.addEventListener("resize", resize);
     viewport?.addEventListener("scroll", resize);
+    window.addEventListener("resize", resize);
+    window.addEventListener("focus", resize);
+    window.addEventListener("pageshow", resize);
+    document.addEventListener("visibilitychange", resize);
     resize();
     return () => {
       const wasTop = isTopLayer(layer);
@@ -105,12 +128,16 @@ const Modal: FC<ModalProps> = ({
       document.removeEventListener("focusin", onFocus);
       viewport?.removeEventListener("resize", resize);
       viewport?.removeEventListener("scroll", resize);
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("focus", resize);
+      window.removeEventListener("pageshow", resize);
+      document.removeEventListener("visibilitychange", resize);
       if (timer.current !== null) clearTimeout(timer.current);
       timer.current = null;
       unregister();
       if (wasTop && previous?.isConnected && !previous.closest("[inert]")) previous.focus({ preventScroll: true });
     };
-  }, [requestClose]);
+  }, [requestClose, syncViewport]);
 
   return createPortal(
     <div
@@ -128,7 +155,7 @@ const Modal: FC<ModalProps> = ({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`modal-panel modal-panel-${size}`}
+        className={`modal-panel modal-panel-${size}${expanded ? " modal-panel-expanded" : ""}`}
       >
         <header className="modal-header">
           <span className="modal-handle" aria-hidden="true" />
@@ -137,7 +164,7 @@ const Modal: FC<ModalProps> = ({
             <X size={22} aria-hidden="true" />
           </button>
         </header>
-        <div className="modal-body">{children}</div>
+        <div ref={bodyRef} className="modal-body">{children}</div>
       </section>
     </div>,
     document.body,
