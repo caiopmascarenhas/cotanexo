@@ -1,4 +1,5 @@
 import {createContext,useContext,useEffect,useRef,useState} from "react";
+import {LoaderCircle} from "lucide-react";
 import type {User} from "@supabase/supabase-js";
 import {useTranslation} from "react-i18next";
 import App from "../App";
@@ -82,6 +83,7 @@ export default function AccountWorkspace({user}:{user:User}){
   return()=>{active=false;unsubscribe();clearTimeout(timer);window.removeEventListener("online",online);window.removeEventListener("beforeunload",unload);flushRef.current=async()=>false;};
  },[user.id,attempt]);
  async function logout(){await flushRef.current();const {error}=await supabase!.auth.signOut({scope:"local"});return !error;}
+ if(!ready&&status!=="error")return <main className="account-page account-loading" role="status" aria-label={t("Aguarde…")}><LoaderCircle size={32} aria-hidden="true"/></main>;
  if(!ready)return <main className="account-page"><section className="panel account-card"><h1>CotaNexo</h1><p role="status">{t(status==="error"?"Não foi possível consultar a nuvem.":"Aguarde…")}</p>{status==="error"&&<><button className="primary" onClick={()=>setAttempt(x=>x+1)}>{t("Tentar novamente")}</button><button className="secondary" onClick={()=>void supabase?.auth.signOut({scope:"local"})}>{t("Sair da conta")}</button></>}</section></main>;
  return <Context.Provider value={{user,status,flush:()=>flushRef.current(),logout,reload:()=>discardRef.current()}}><App/></Context.Provider>;
 }
