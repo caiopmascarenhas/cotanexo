@@ -84,6 +84,8 @@ export default function App() {
   const preferences = usePreferences();
   const {t} = preferences;
   const nav = baseNav.map(n=>({...n,label:t(n.label),short:t(n.short)}));
+  const [inviteWarning,setInviteWarning]=useState<string[]>([]);
+  useEffect(()=>{const listener=(event:Event)=>setInviteWarning(old=>[...new Set([...old,...(event as CustomEvent<string[]>).detail])]);window.addEventListener("cotanexo:invite-warning",listener);return()=>window.removeEventListener("cotanexo:invite-warning",listener);},[]);
   const [invites,setInvites]=useState<Target|true|null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const dispatch = useAppDispatch(),
@@ -348,6 +350,7 @@ export default function App() {
           </button></div>
         </header>
         <div className="content">
+          {inviteWarning.length>0&&<div className="notice warning" role="alert">{t("Não foi possível concluir. Confira os dados e tente novamente.")} {inviteWarning.join(", ")} <button className="text-btn" onClick={()=>setInviteWarning([])}>{t("Fechar")}</button></div>}
           {account&&(account.status==="error"||account.status==="conflict")&&<div className="notice warning" role="status">{t(account.status==="conflict"?"Outra sessão alterou os registros. Seu rascunho foi preservado.":"Sincronização indisponível. Tente novamente.")} <button className="text-btn" onClick={()=>go("settings")}>{t("Configurações")}</button></div>}
           {v.storageError && (
             <div className="notice warning">
@@ -553,7 +556,6 @@ export default function App() {
         <GameForm
           existing={form === true ? undefined : form}
           initialPoolId={formPoolId}
-          onShare={id=>setInvites({kind:"game",id})}
           close={() => {
             setForm(null);
             setFormPoolId(undefined);
