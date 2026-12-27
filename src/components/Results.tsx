@@ -26,6 +26,7 @@ import { saveDraw } from "../features/vault";
 import { Balls, ModeTag, Modal } from "./Shared";
 import { ResultSkeleton, LoadingHint } from "./Skeleton/Skeleton";
 import ContestBrowser, { useLatestContest } from "./ContestBrowser";
+import {todayInBrazil} from "../domain/megaVirada";
 import { formatDate, knownContestDate, contestMatchesMode } from "../domain/contests";
 export function ManualDraw({
   mode,
@@ -169,11 +170,11 @@ export default function Results() {
   const contestConflict = !!input && !contestMatchesMode(mode,Number(input));
   const draws = useAppSelector((s) => s.vault.draws);
   const { latest, upcoming, query: latestQuery } = useLatestContest(mode);
-  const future = !!contest && (contest === upcoming?.contest ||
-    (mode !== "megadavirada" && !!latest && contest > latest.contest));
+  const scheduledDate = upcoming?.contest === contest ? upcoming?.date : knownContestDate(mode,contest??0);
+  const future = !!contest && !!scheduledDate && scheduledDate > todayInBrazil();
   const specific = useGetDrawQuery(
     { mode, contest },
-    { skip: !contest || future || contest === latest?.contest },
+    { skip: !contest || future || contest === latest?.contest, refetchOnMountOrArgChange:true, pollingInterval:60000, refetchOnFocus:true },
   );
   const query =
     !contest || contest === latest?.contest ? latestQuery : specific;
@@ -255,7 +256,7 @@ export default function Results() {
         </button>
       </form>
       {contestConflict && <p role="alert" className="error">{t("contestMismatch")}</p>}
-      {upcoming && <article className="draw-card scheduled-card" style={{marginBottom:16}}>
+      {upcoming && current?.contest!==upcoming.contest && <article className="draw-card scheduled-card" style={{marginBottom:16}}>
         <div className="spread"><strong>{t("label21")}</strong><span className="status pending">{t("label22")}</span></div>
         <div className="spread"><ModeTag mode={mode}/><span>{t("label3")} {upcoming.contest}</span></div>
         {latest?.nextContest === upcoming.contest && latest.nextPrize > 0 && <div><small>{t("label23")}</small><h2>{money(latest.nextPrize)}</h2></div>}
