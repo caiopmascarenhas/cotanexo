@@ -41,7 +41,7 @@ export default function GameEditor({
   existing?: Game;
   initialPoolId?: string;
   receipt?: ReadyReceipt;
-  onSaved: () => void;
+  onSaved: (games: Game[]) => void;
   onSkip?: () => void;
   disabled?: boolean;
   batch?: boolean;
@@ -172,7 +172,7 @@ export default function GameEditor({
       setError({key:"duplicateCheck",ns:"screens.games.editor"});setDuplicatesConfirmed(signature);return;
     }
     dispatch(importSnapshot({version:1,games,pools:[],draws:[]}));
-    onSaved();
+    onSaved(games);
   };
   return (
       <form onSubmit={submit} className="form" inert={disabled}>
