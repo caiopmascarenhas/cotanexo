@@ -19,5 +19,12 @@
   "label17": "Note",
   "label18": "Receipt reference, notes…",
   "label19": "Save pool",
-  "shareCount": "{{total}} of {{shares}} shares"
+  "shareCount": "{{total}} of {{shares}} shares",
+  "contributionMode": "Contribution split",
+  "byShares": "Proportional to shares",
+  "equalCosts": "Equal per participant",
+  "customCosts": "Custom amounts",
+  "customHint": "Reference amounts set contribution proportions. If game costs change, the split is recalculated.",
+  "weight": "Reference amount (R$)",
+  "customError": "Assign all shares and at least one positive contribution to use custom amounts."
 }

@@ -4,6 +4,7 @@ import "../screens/Pools/Form/Form.i18n";
 import { useState } from "react";
 import { Plus, Trash2, Users } from "lucide-react";
 import { Modal } from "./Shared";
+import { Select } from "./Pickers";
 import { poolSchema, type Pool, type Participant } from "../domain/pools";
 import { useAppDispatch } from "../app/hooks";
 import { savePool } from "../features/vault";
@@ -27,6 +28,7 @@ export default function PoolForm({
   const dispatch = useAppDispatch();
   const [name, setName] = useState(pool?.name ?? "");
   const [shares, setShares] = useState(String(pool?.totalShares ?? ""));
+  const [contributionMode,setContributionMode] = useState<"equal"|"shares"|"custom">(pool?.contributionMode??"shares");
   const [note, setNote] = useState(pool?.note ?? "");
   const [participants, setParticipants] = useState<Participant[]>(
     pool?.participants ?? [],
@@ -47,10 +49,12 @@ export default function PoolForm({
             id: pool?.id ?? crypto.randomUUID(),
             name,
             totalShares: Number(shares),
+            contributionMode,
             participants,
             note,
             createdAt: pool?.createdAt ?? new Date().toISOString(),
           });
+          if (contributionMode==="custom" && (!participants.some(p=>(p.contributionWeight??0)>0) || total!==Number(shares))) { setError({key:"customError",ns:"screens.pools.form"}); return; }
           if (!parsed.success) {
             const issue = parsed.error.issues[0];
             setError(issue?.code === "custom" ? {key:issue.message} : {key:"label2",ns:"screens.pools.form"});
@@ -91,6 +95,8 @@ export default function PoolForm({
             {t("label8")}
           </small>
         </label>
+        <label>{t("contributionMode")}<Select value={contributionMode} onChange={e=>setContributionMode(e.target.value as typeof contributionMode)}><option value="shares">{t("byShares")}</option><option value="equal">{t("equalCosts")}</option><option value="custom">{t("customCosts")}</option></Select></label>
+        {contributionMode==="custom"&&<small>{t("customHint")}</small>}
         <div className="spread">
           <h3 className="pool-heading">
             <Users size={18} /> {t("label9")}
@@ -143,6 +149,7 @@ export default function PoolForm({
                 />
               </label>
             </div>
+            {contributionMode==="custom"&&<label>{t("weight")}<input type="number" min="0" step="0.01" defaultValue={p.contributionWeight===undefined?"":p.contributionWeight/100} onChange={e=>update(p.id,{contributionWeight:Math.round(Number(e.target.value)*100)})}/></label>}
             <label className="check-label">
               <input
                 type="checkbox"

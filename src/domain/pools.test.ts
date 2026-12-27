@@ -66,6 +66,16 @@ describe("rateio de bolão", () => {
       contribution: { byParticipant: { a: 600, b: 300 }, unassigned: 300 },
     });
   });
+  it("divide contribuições igualmente sem alterar o rateio por cota", () => {
+    const s = summarizePool({...pool,totalShares:3,contributionMode:"equal"},[game],{"megasena:1":draw});
+    expect(s.contribution.byParticipant).toEqual({a:600,b:600});
+    expect(s.payout.byParticipant).toEqual({a:6667,b:3333});
+  });
+  it("uses custom contributions independently of prize shares", () => {
+    const s = summarizePool({...pool,totalShares:3,contributionMode:"custom",participants:[{...a,contributionWeight:400},{...b,contributionWeight:800}]},[game],{"megasena:1":draw});
+    expect(s.contribution.byParticipant).toEqual({a:400,b:800});
+    expect(s.payout.byParticipant).toEqual({a:6667,b:3333});
+  });
   it("mantém rateio parcial se algum resultado ainda não estiver disponível", () => {
     const s = summarizePool(pool, [game, { ...game, id: "g2", contest: 2 }], {
       "megasena:1": draw,

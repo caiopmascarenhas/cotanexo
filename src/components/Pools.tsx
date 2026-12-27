@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
 import ExportReports from "./ExportReports";
+import ExcelImport from "./ExcelImport";
+import "./reportResponsive.css";
 import { useMemo, useState } from "react";
 import {
   Users,
@@ -47,6 +49,7 @@ const resultLabels = {
 export default function Pools({ onRegister, onEditGame, onReviewGame }: Props) {
   const {t,i18n}=useTranslation();
   const [exportOpen, setExportOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const dispatch = useAppDispatch();
   const v = useAppSelector((s) => s.vault);
   const pools = useMemo(() => poolSelectors.selectAll(v.pools), [v.pools]);
@@ -122,7 +125,7 @@ export default function Pools({ onRegister, onEditGame, onReviewGame }: Props) {
               <Plus size={19} />{" "}{t("Registrar bolão")}
             </button>
           </div>
-          <button className="secondary" onClick={()=>setExportOpen(true)}>{t("Exportar bolões")}</button>
+          <div className="pool-report-actions"><button className="secondary" onClick={()=>setImportOpen(true)}>{t("Importar planilhas Excel")}</button><button className="secondary" onClick={()=>setExportOpen(true)}>{t("Exportar bolões")}</button></div>
           {pools.length > 0 && (
             <div className="pool-overview">
               <article className="stat">
@@ -284,7 +287,7 @@ export default function Pools({ onRegister, onEditGame, onReviewGame }: Props) {
               </button>
             </div>
           </div>
-          <button className="secondary" onClick={()=>setExportOpen(true)}>{t("Exportar bolão")}</button>
+          <button className="secondary pool-export-button" onClick={()=>setExportOpen(true)}>{t("Exportar bolão")}</button>
           {pool.note && <p className="pool-note">{pool.note}</p>}
           <div className="pool-overview">
             <article className="stat">
@@ -575,6 +578,7 @@ export default function Pools({ onRegister, onEditGame, onReviewGame }: Props) {
           </div>
         </>
       )}
+      {importOpen && <ExcelImport createPool close={()=>setImportOpen(false)}/>}
       {exportOpen && <ExportReports kind="pools" ids={pool?[pool.id]:filtered.map(p=>p.id)} close={()=>setExportOpen(false)}/>}
       {edit && (
         <PoolForm

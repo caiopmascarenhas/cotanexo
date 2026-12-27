@@ -8,12 +8,14 @@ export const participantSchema = z.object({
   name: z.string().trim().min(1).max(100),
   shares: sharesSchema,
   contributionPaid: z.boolean().default(false),
+  contributionWeight: z.number().int().nonnegative().max(100000000000).optional(),
 });
 export const poolSchema = z
   .object({
     id: z.string().min(1),
     name: z.string().trim().min(1).max(120),
     totalShares: sharesSchema,
+    contributionMode: z.enum(["shares","equal","custom"]).optional(),
     participants: z.array(participantSchema).max(500),
     note: z.string().max(1000),
     createdAt: z.string(),
@@ -117,6 +119,8 @@ export function summarizePool(
   ).length;
   const completed = linked.length > 0 && open === 0;
   const assigned = pool.participants.reduce((s, p) => s + p.shares, 0);
+  const weights = pool.participants.map(p=>({...p,shares:p.contributionWeight??0})).filter(p=>p.shares>0);
+  const weightTotal = weights.reduce((s,p)=>s+p.shares,0);
   return {
     linked,
     assessments,
@@ -127,6 +131,10 @@ export function summarizePool(
     assigned,
     unassignedShares: pool.totalShares - assigned,
     payout: allocateCents(knownPrize, pool.totalShares, pool.participants),
-    contribution: allocateCents(totalCost, pool.totalShares, pool.participants),
+    contribution: pool.contributionMode === "custom" && assigned === pool.totalShares && weightTotal > 0
+      ? allocateCents(totalCost, weightTotal, weights)
+      : pool.contributionMode === "equal" && pool.participants.length && assigned === pool.totalShares
+      ? allocateCents(totalCost, pool.participants.length, pool.participants.map(p => ({...p, shares:1})))
+      : allocateCents(totalCost, pool.totalShares, pool.participants),
   };
 }

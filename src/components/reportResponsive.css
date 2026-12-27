@@ -3,3 +3,9 @@
 .report-form .balls { display:flex; flex-wrap:wrap; max-width:100%; }
 .report-form .game-card { overflow-wrap:anywhere; }
 @media(max-width:600px){.report-form .form-grid { grid-template-columns: minmax(0,1fr); }}
+
+.pool-export-button { margin-bottom: 16px; }
+.pool-report-actions { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:16px; }
+.pool-report-actions > button { flex: 1 1 160px; }
+.report-form .check-label { display:flex; align-items:center; gap:8px; }
+.report-form .participant-fields { min-width:0; }

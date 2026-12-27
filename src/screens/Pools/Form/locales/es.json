@@ -19,5 +19,12 @@
   "label17": "Observación",
   "label18": "Referencia del comprobante, observaciones…",
   "label19": "Guardar grupo",
-  "shareCount": "{{total}} de {{shares}} participaciones"
+  "shareCount": "{{total}} de {{shares}} participaciones",
+  "contributionMode": "Distribución de aportaciones",
+  "byShares": "Proporcional a las cuotas",
+  "equalCosts": "Igual por participante",
+  "customCosts": "Importes personalizados",
+  "customHint": "Los importes de referencia definen las proporciones. Si cambia el coste de los juegos, se recalcula el reparto.",
+  "weight": "Importe de referencia (R$)",
+  "customError": "Asigna todas las cuotas y al menos una aportación positiva para usar importes personalizados."
 }

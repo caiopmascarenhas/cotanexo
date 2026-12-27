@@ -206,5 +206,6 @@
   "Terno (3 acertos)": "Tres aciertos",
   "Duque (2 acertos)": "Dos aciertos",
   "{{count}} colunas": "{{count}} columnas",
-  "e": "y"
+  "e": "y",
+  "Importar planilhas Excel": "Importar hojas de Excel"
 }

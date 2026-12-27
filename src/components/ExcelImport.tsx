@@ -1,68 +1,169 @@
+import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { formatMessage, messageFromError, type LocalizedMessage } from "../i18n/messages";
-import { formatDate } from "../domain/contests";
-import {useTranslation} from "react-i18next";
 import "../screens/Games/ImportExcel/ImportExcel.i18n";
-import { Select } from "./Pickers";
-import "./reportResponsive.css";
-import { useState } from "react";
+import { formatDate, toDateInput } from "../domain/contests";
+import { viradaEdition, viradaEditions } from "../domain/megaVirada";
+import { Select, DateField } from "./Pickers";
 import { useAppDispatch, useAppSelector } from "../app/hooks";
-import { poolSelectors, saveGame } from "../features/vault";
-import { modes, money } from "../domain/lotteries";
-import { downloadTemplate, readExcel, type ExcelRow } from "../services/excelImport";
-import { Balls, Modal } from "./Shared";
+import { poolSelectors, importSnapshot } from "../features/vault";
+import { modes, modeKeys, money, key, type Mode } from "../domain/lotteries";
+import { poolSchema, type Participant } from "../domain/pools";
+import { downloadTemplate, readExcel, completeExcelRow, parseAmount, type ExcelRow, type ExcelDraft } from "../services/excelImport";
+import { Balls, Modal, Pagination } from "./Shared";
 import { ResultSkeleton } from "./Skeleton/Skeleton";
+import ContestBrowser, { useLatestContest } from "./ContestBrowser";
+import { useGetDrawQuery } from "../services/lotteryApi";
+import "./reportResponsive.css";
 
-export default function ExcelImport({ close, initialPoolId }: { close: () => void; initialPoolId?: string }) {
+const newPerson = (name = ""): Participant => ({id:crypto.randomUUID(),name,shares:1,contributionPaid:false});
+const NEW_POOL = "__new__";
+function ImportContest({mode,contest,setContest}: {mode:Mode;contest:number;setContest:(n:number,date:string)=>void}) {
+  const {t} = useTranslation("screens.games.importExcel");
+  const [open,setOpen] = useState(false);
+  const {latest,upcoming,query} = useLatestContest(mode);
+  const cached = useAppSelector(s=>s.vault.draws[key(mode,contest)]);
+  const edition = mode === "megadavirada" ? viradaEdition(contest) : undefined;
+  const specific = useGetDrawQuery({mode,contest},{skip:!contest || !!edition || !!cached || contest===upcoming?.contest || contest===latest?.contest});
+  const date = edition?.date || toDateInput(contest===upcoming?.contest ? upcoming.date : cached?.date || specific.currentData?.date || (contest===latest?.contest?latest.date:""));
+  return <>
+    {mode === "megadavirada" ? <label>{t("drawNumber")}<Select value={contest||""} onChange={e=>{const ed=viradaEdition(Number(e.target.value));setContest(Number(e.target.value),ed?.date||"");}}>
+      <option value="">{t("choose")}</option>{viradaEditions.map(ed=><option key={ed.contest} value={ed.contest}>{ed.year} · {ed.contest} · {formatDate(ed.date)}</option>)}
+    </Select></label> : <>
+      <label>{t("drawNumber")}<input type="number" min="1" step="1" value={contest||""} onChange={e=>setContest(Number(e.target.value),"")}/></label>
+      <button type="button" className="secondary" onClick={()=>setOpen(v=>!v)}>{t("browseDraws")}</button>
+      {open && <ContestBrowser mode={mode} latest={latest} loading={query.isFetching} error={query.isError} selected={contest} compact onSelect={s=>{setContest(s.contest,s.date);setOpen(false);}}/>}
+    </>}
+    {date && <button type="button" className="secondary" onClick={()=>setContest(contest,date)}>{t("useDate",{date:formatDate(date)})}</button>}
+    {specific.isFetching && <small>{t("loadingDate")}</small>}
+  </>;
+}
+export default function ExcelImport({ close, initialPoolId, createPool = false }: { close: () => void; initialPoolId?: string; createPool?: boolean }) {
   const {t}=useTranslation("screens.games.importExcel");
-  const dispatch = useAppDispatch();
-  const pools = useAppSelector(s => poolSelectors.selectAll(s.vault.pools));
-  const [pool, setPool] = useState(initialPoolId ?? "");
-  const [rows, setRows] = useState<ExcelRow[]>([]);
-  const [excluded, setExcluded] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<LocalizedMessage | null>(null);
-  const selected = rows.filter(r => r.game && !excluded.includes(r.id));
-  async function run(action: () => Promise<void>) {
-    setBusy(true); setError(null);
-    try { await action(); } catch (e) { setError(messageFromError(e,{key:"error",ns:"screens.games.importExcel"})); }
-    finally { setBusy(false); }
-  }
-  return <Modal title={t("title")} close={() => { if (!busy) close(); }}>
+  const dispatch=useAppDispatch();
+  const pools=useAppSelector(s=>poolSelectors.selectAll(s.vault.pools));
+  const [pool,setPool]=useState(initialPoolId??(createPool?NEW_POOL:""));
+  const [rows,setRows]=useState<ExcelRow[]>([]);
+  const [excluded,setExcluded]=useState<string[]>([]);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState<LocalizedMessage|null>(null);
+  const [mode,setMode]=useState<Mode| "">("");
+  const [contest,setContest]=useState(0);
+  const [manualDate,setManualDate]=useState("");
+  const [purchaseDate,setPurchaseDate]=useState("");
+  const [cost,setCost]=useState("");
+  const [costType,setCostType]=useState("unit");
+  const [name,setName]=useState("");
+  const [people,setPeople]=useState<Participant[]>([]);
+  const [equalShares,setEqualShares]=useState(true);
+  const [contributionMode,setContributionMode]=useState<"equal"|"shares"|"custom">("equal");
+  const [contributions,setContributions]=useState<Record<string,string>>({});
+  const [page,setPage]=useState(1);
+  const [editing,setEditing]=useState<string|null>(null);
+  const cached=useAppSelector(s=>mode&&contest?s.vault.draws[key(mode,contest)]:undefined);
+  const latest=useGetDrawQuery({mode:mode||"megasena"},{skip:!mode||!contest||mode==="megadavirada"});
+  const edition=mode==="megadavirada"?viradaEdition(contest):undefined;
+  const next=latest.currentData?.nextContest===contest?toDateInput(latest.currentData?.nextDate):"";
+  const specific=useGetDrawQuery({mode:mode||"megasena",contest},{skip:!mode||!contest||!!edition||!!cached||!!next});
+  const drawDate=manualDate||edition?.date||next||toDateInput(cached?.date||specific.currentData?.date);
+  const included=useMemo(()=>rows.filter(r=>!excluded.includes(r.id)&&r.draft),[rows,excluded]);
+  const missing=included.filter(r=>r.draft?.cost===undefined);
+  const knownCents=included.reduce((sum,r)=>sum+Math.round((r.draft?.cost??0)*100),0);
+  const value=parseAmount(cost);
+  const remaining=value===undefined?undefined:Math.round(value*100)-knownCents;
+  const totalError=costType==="total" && value!==undefined && (remaining!<0 || (!missing.length && remaining!==0));
+  const defaults: Partial<ExcelDraft>={mode:mode||undefined,contest:contest||undefined,drawDate,date:purchaseDate||undefined};
+  const calculated=rows.map(r=>{
+    const index=missing.findIndex(m=>m.id===r.id);
+    const c=costType==="unit"?value: remaining!==undefined && remaining>=0 && index>=0 ? (Math.floor(remaining/missing.length)+(index<remaining%missing.length?1:0))/100:undefined;
+    return {...r,game:completeExcelRow(r,{...defaults,cost:c})};
+  });
+  const selected=calculated.filter(r=>r.game&&!excluded.includes(r.id));
+  const invalid=calculated.filter(r=>!r.game&&!excluded.includes(r.id));
+  const participants=people.map(p=>({...p,shares:equalShares?1:p.shares,contributionWeight:contributionMode==="custom"?Math.round((parseAmount(contributions[p.id])??0)*100):undefined}));
+  const parsedPool=poolSchema.safeParse({id:"preview",name,totalShares:participants.reduce((s,p)=>s+p.shares,0),participants,note:"",createdAt:new Date().toISOString(),contributionMode});
+  const signatures=selected.map(r=>{const g=r.game!;return key(g.mode,g.contest)+":"+[...g.numbers].sort((a,b)=>a-b).join(",");});
+  const duplicateCount=signatures.length-new Set(signatures).size;
+  const total=selected.reduce((s,r)=>s+Math.round(r.game!.cost*100),0)/100;
+  const customTotal=participants.reduce((s,p)=>s+(p.contributionWeight??0),0);
+  const customInvalid=contributionMode==="custom"&&(customTotal!==Math.round(total*100)||customTotal<=0||participants.some(p=>parseAmount(contributions[p.id])===undefined));
+  const maxPage=Math.max(1,Math.ceil(rows.length/12)), current=Math.min(page,maxPage);
+  const updateDraft=(id:string,patch:Partial<ExcelDraft>)=>setRows(old=>old.map(r=>r.id===id&&r.draft?{...r,draft:{...r.draft,...patch}}:r));
+  const updatePerson=(id:string,patch:Partial<Participant>)=>setPeople(old=>old.map(p=>p.id===id?{...p,...patch}:p));
+  async function run(action:()=>Promise<void>){setBusy(true);setError(null);try{await action();}catch(e){setError(messageFromError(e,{key:"error",ns:"screens.games.importExcel"}));}finally{setBusy(false);}}
+  return <Modal title={t("title")} close={()=>{if(!busy)close();}}>
     <div className="form report-form">
       <p>{t("hint")}</p>
-      <button type="button" className="secondary wide" disabled={busy} onClick={() => void run(downloadTemplate)}>{t("template")}</button>
-      <label className="secondary file-btn">{t("select")}
-        <input type="file" accept=".xlsx,.xls" multiple disabled={busy} onChange={e => {
-          const files = Array.from(e.target.files ?? []); e.target.value = "";
-          if (!files.length) return;
-          if (files.length > 20) { setError({key:"limit",ns:"screens.games.importExcel"}); return; }
-          void run(async () => { setRows(await readExcel(files)); setExcluded([]); });
-        }} />
-      </label>
-      {busy && <ResultSkeleton />}
-      {error && <p className="error" role="alert">{formatMessage(error)}</p>}
-      <label>{t("pool")}
-        <Select value={pool} disabled={busy} onChange={e => setPool(e.target.value)}>
-          <option value="">{t("individual")}</option>
-          {pools.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </Select>
-      </label>
-      {!!rows.length && <p>{t("summary",{selected:selected.length,invalid:rows.filter(r=>!r.game).length})}</p>}
-      {rows.map(r => <article key={r.id} className="game-card" style={{minWidth:0, overflowWrap:"anywhere"}}>
-        <small>{r.label}{r.rowNumber ? " / " + formatMessage({key:"row",ns:"services.excelImport",values:{number:r.rowNumber}}) : ""}</small>
-        {r.game ? <>
-          <label style={{display:"flex", alignItems:"center", gap:8}}>
-            <input type="checkbox" checked={!excluded.includes(r.id)} disabled={busy} onChange={e => setExcluded(old => e.target.checked ? old.filter(id => id !== r.id) : [...old,r.id])}/>
-            {modes[r.game.mode].name} · {t("contest",{number:r.game.contest})}
-          </label>
-          <Balls mode={r.game.mode} numbers={r.game.numbers}/>
-          <small>{money(r.game.cost)} · {formatDate(r.game.date)}</small>
-        </> : <p className="error">{r.error ? formatMessage(r.error) : t("error")}</p>}
-      </article>)}
-      <button className="primary wide" disabled={busy || !selected.length} onClick={() => {
-        for (const r of selected) if (r.game) dispatch(saveGame({...r.game, poolId: pool || undefined}));
-        close();
-      }}>{t("save",{count:selected.length})}</button>
+      <button type="button" className="secondary wide" disabled={busy} onClick={()=>void run(downloadTemplate)}>{t("template")}</button>
+      <label className="secondary file-btn">{t("select")}<input type="file" accept=".xlsx,.xls" multiple disabled={busy} onChange={e=>{
+        const files=Array.from(e.target.files??[]);e.target.value="";if(!files.length)return;
+        if(files.length>20){setError({key:"limit",ns:"screens.games.importExcel"});return;}
+        void run(async()=>{const batch=await readExcel(files);setRows(batch.rows);setExcluded([]);setPage(1);setEditing(null);setName(batch.name);setPeople(batch.participants.map(newPerson));setContributionMode("equal");setContributions({});setEqualShares(true);setCost("");setCostType("unit");setPurchaseDate("");setManualDate("");
+          const modesFound=[...new Set(batch.rows.flatMap(r=>(r.draft?.mode??r.suggestedMode)?[r.draft?.mode??r.suggestedMode!]:[]))], contests=[...new Set(batch.rows.flatMap(r=>(r.draft?.contest??r.suggestedContest)?[r.draft?.contest??r.suggestedContest!]:[]))];
+          setMode(modesFound.length===1?modesFound[0]:"");setContest(contests.length===1?contests[0]:0);
+          setPool(initialPoolId??(createPool||batch.participants.length?NEW_POOL:""));
+          if(!batch.rows.length)setError({key:"noGames",ns:"screens.games.importExcel"});
+        });
+      }}/></label>
+      {busy&&<ResultSkeleton/>}
+      {error&&<p className="error" role="alert">{formatMessage(error)}</p>}
+      {!!rows.length&&<>
+        <section className="game-card form">
+          <h3>{t("completeData")}</h3><small>{t("defaultsHint")}</small>
+          <label>{t("lottery")}<Select value={mode} onChange={e=>{setMode(e.target.value as Mode|"");setContest(0);setManualDate("");}}>
+            <option value="">{t("choose")}</option>{[...modeKeys,"megadavirada" as const].map(m=><option key={m} value={m}>{modes[m].name}</option>)}
+          </Select></label>
+          {mode&&<ImportContest key={mode} mode={mode} contest={contest} setContest={(n,d)=>{setContest(n);setManualDate(d);}}/>}
+          <label>{t("drawDate")}<DateField type="date" value={drawDate} onChange={e=>setManualDate(e.target.value)}/></label>
+          <label>{t("purchaseDate")}<DateField type="date" value={purchaseDate} onChange={e=>setPurchaseDate(e.target.value)}/><small>{t("purchaseHint")}</small></label>
+          <label>{t("costType")}<Select value={costType} onChange={e=>setCostType(e.target.value)}><option value="unit">{t("unitCost")}</option><option value="total">{t("totalCost")}</option></Select></label>
+          <label>{costType==="unit"?t("unitCost"):t("totalCost")}<input inputMode="decimal" value={cost} onChange={e=>setCost(e.target.value)} placeholder="0,00"/></label>
+          {totalError&&<p className="error">{t("totalError")}</p>}
+        </section>
+        <label>{t("pool")}<Select value={pool} disabled={busy} onChange={e=>setPool(e.target.value)}>
+          <option value="">{t("individual")}</option><option value={NEW_POOL}>{t("newPool")}</option>{pools.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+        </Select></label>
+        {pool===NEW_POOL&&<section className="game-card form">
+          <h3>{t("newPool")}</h3>
+          <label>{t("poolName")}<input maxLength={120} value={name} onChange={e=>setName(e.target.value)}/></label>
+          <small>{t("participantsHint")}</small>
+          <label className="check-label"><input type="checkbox" checked={equalShares} onChange={e=>setEqualShares(e.target.checked)}/>{t("equalShares")}</label>
+          <label>{t("contributionMode")}<Select value={contributionMode} onChange={e=>setContributionMode(e.target.value as typeof contributionMode)}><option value="equal">{t("equalCosts")}</option><option value="shares">{t("byShares")}</option><option value="custom">{t("customCosts")}</option></Select></label>
+          {contributionMode==="shares"&&<small>{t("proportionalCosts")}</small>}
+          {people.map((p,i)=><div className="participant-editor" key={p.id}>
+            <div className="participant-fields"><label>{t("participant")} {i+1}<input maxLength={100} value={p.name} onChange={e=>updatePerson(p.id,{name:e.target.value})}/></label>
+              {!equalShares&&<label>{t("shares")}<input type="number" min="1" step="1" value={p.shares||""} onChange={e=>updatePerson(p.id,{shares:Number(e.target.value)})}/></label>}
+            </div>{contributionMode==="custom"&&<label>{t("participantCost")}<input inputMode="decimal" value={contributions[p.id]??""} onChange={e=>setContributions(old=>({...old,[p.id]:e.target.value}))}/></label>}<button className="text-btn" type="button" onClick={()=>setPeople(old=>old.filter(x=>x.id!==p.id))}>{t("remove")}</button>
+          </div>)}
+          <button type="button" className="secondary" disabled={people.length>=500} onClick={()=>setPeople(old=>[...old,newPerson()])}>{t("addParticipant")}</button>
+          <small>{t("shareSummary",{count:participants.reduce((s,p)=>s+p.shares,0)})}</small>
+          {contributionMode==="custom"&&<small className={customInvalid?"error":""}>{t("contributionTotal",{entered:money(customTotal/100),total:money(total)})}</small>}
+        </section>}
+        <p>{t("summary",{selected:selected.length,invalid:invalid.length})} · {money(total)}</p>
+        {invalid.length>0&&<p className="notice">{t("reviewHint")}</p>}
+        {duplicateCount>0&&<p className="notice warning">{t("duplicates",{count:duplicateCount})}</p>}
+        {calculated.slice((current-1)*12,current*12).map(r=><article key={r.id} className="game-card form">
+          <small>{r.label}{r.rowNumber?" / "+formatMessage({key:"row",ns:"services.excelImport",values:{number:r.rowNumber}}):""}</small>
+          <label className="check-label"><input type="checkbox" checked={!excluded.includes(r.id)} onChange={e=>setExcluded(old=>e.target.checked?old.filter(id=>id!==r.id):[...old,r.id])}/>{t("include")}</label>
+          {r.game?<><b>{modes[r.game.mode].name} · {t("contest",{number:r.game.contest})}</b><Balls mode={r.game.mode} numbers={r.game.numbers}/><small>{money(r.game.cost)} · {formatDate(r.game.drawDate||r.game.date)}</small></>:<p className="error">{r.error?formatMessage(r.error):t("missingRow")}</p>}
+          {r.draft&&<><button type="button" className="secondary" onClick={()=>setEditing(editing===r.id?null:r.id)}>{t(editing===r.id?"done":"editRow")}</button>
+            {editing===r.id&&<>
+              <label>{t("lottery")}<Select value={r.draft.mode??""} onChange={e=>updateDraft(r.id,{mode:e.target.value as Mode||undefined,drawDate:""})}><option value="">{t("useDefault")}</option>{[...modeKeys,"megadavirada" as const].map(m=><option key={m} value={m}>{modes[m].name}</option>)}</Select></label>
+              <label>{t("drawNumber")}<input type="number" value={r.draft.contest??""} onChange={e=>updateDraft(r.id,{contest:Number(e.target.value)||undefined,drawDate:""})}/></label>
+              <label>{t("numbers")}<input value={r.draft.numbers} onChange={e=>updateDraft(r.id,{numbers:e.target.value})}/></label>
+              <label>{t("unitCost")}<input inputMode="decimal" defaultValue={r.draft.cost??""} onBlur={e=>updateDraft(r.id,{cost:parseAmount(e.target.value)})}/></label>
+              <label>{t("drawDate")}<DateField type="date" value={r.draft.drawDate} onChange={e=>updateDraft(r.id,{drawDate:e.target.value})}/></label>
+              <label>{t("purchaseDate")}<DateField type="date" value={r.draft.date} onChange={e=>updateDraft(r.id,{date:e.target.value})}/></label>
+            </>}
+          </>}
+        </article>)}
+        <Pagination page={current} total={rows.length} size={12} onChange={setPage}/>
+        <button className="primary wide" disabled={busy||!selected.length||!!invalid.length||totalError||(pool===NEW_POOL&&(!parsedPool.success||customInvalid))} onClick={()=>{
+          const fresh=pool===NEW_POOL&&parsedPool.success?{...parsedPool.data,id:crypto.randomUUID()}:undefined;
+          const poolId=fresh?.id||(pool&&pool!==NEW_POOL?pool:undefined);
+          dispatch(importSnapshot({version:1,pools:fresh?[fresh]:[],draws:[],games:selected.map(r=>({...r.game!,poolId}))}));close();
+        }}>{t("save",{count:selected.length})}</button>
+      </>}
     </div>
   </Modal>;
 }

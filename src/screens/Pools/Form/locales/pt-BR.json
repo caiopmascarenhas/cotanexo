@@ -19,5 +19,12 @@
   "label17": "Observação",
   "label18": "Referência do comprovante, observações…",
   "label19": "Salvar bolão",
-  "shareCount": "{{total}} de {{shares}} cotas"
+  "shareCount": "{{total}} de {{shares}} cotas",
+  "contributionMode": "Divisão das contribuições",
+  "byShares": "Proporcional às cotas",
+  "equalCosts": "Igual por participante",
+  "customCosts": "Valores personalizados",
+  "customHint": "Os valores de referência definem a proporção das contribuições. Se o total de jogos mudar, o rateio será atualizado.",
+  "weight": "Valor de referência (R$)",
+  "customError": "Registre todas as cotas e pelo menos uma contribuição positiva para usar valores personalizados."
 }
