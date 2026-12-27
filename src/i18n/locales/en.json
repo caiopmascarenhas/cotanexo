@@ -356,5 +356,8 @@
   "Pagamento confirmado": "Payment confirmed",
   "Pagamento não confirmado": "Payment not confirmed",
   "Desfazer pagamento": "Undo payment",
-  "Marcar como pago": "Mark as paid"
+  "Marcar como pago": "Mark as paid",
+  "Apelido": "Nickname",
+  "Adicionar participante": "Add participant",
+  "Remover": "Remove"
 }
