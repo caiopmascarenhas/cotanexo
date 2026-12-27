@@ -1,23 +1,27 @@
 import type { Snapshot } from "../features/vault";
 
 type ArchivedFile = { fingerprint: string; name: string; blob: Blob; addedAt: string };
-let opening: Promise<IDBDatabase> | undefined;
-function database(): Promise<IDBDatabase> {
+let scope = "";
+export const setVaultScope=(value:string)=>{scope=value;};
+const openings=new Map<string,Promise<IDBDatabase>>();
+function database(owner:string): Promise<IDBDatabase> {
   if (!globalThis.indexedDB) return Promise.reject(Error("IndexedDB unavailable"));
-  return opening ??= new Promise((resolve,reject)=>{
-    const req=indexedDB.open("loteria-private",1);
+  const existing=openings.get(owner);if(existing)return existing;
+  const opening=new Promise<IDBDatabase>((resolve,reject)=>{
+    const req=indexedDB.open("loteria-private"+(owner?":"+owner:""),1);
     req.onupgradeneeded=()=>{
       const db=req.result;
       if(!db.objectStoreNames.contains("state")) db.createObjectStore("state");
       if(!db.objectStoreNames.contains("receipts")) db.createObjectStore("receipts",{keyPath:"fingerprint"});
     };
     req.onsuccess=()=>resolve(req.result);
-    req.onerror=()=>{opening=undefined;reject(req.error);};
-    req.onblocked=()=>{opening=undefined;reject(Error("Database blocked"));};
+    req.onerror=()=>{openings.delete(owner);reject(req.error);};
+    req.onblocked=()=>{openings.delete(owner);reject(Error("Database blocked"));};
   });
+  openings.set(owner,opening);return opening;
 }
-async function request<T>(storeName:string,mode:IDBTransactionMode,fn:(store:IDBObjectStore)=>IDBRequest<T>):Promise<T>{
-  const db=await database();
+async function request<T>(storeName:string,mode:IDBTransactionMode,fn:(store:IDBObjectStore)=>IDBRequest<T>,owner=scope):Promise<T>{
+  const db=await database(owner);
   return new Promise((resolve,reject)=>{
     const tx=db.transaction(storeName,mode), req=fn(tx.objectStore(storeName));
     tx.oncomplete=()=>resolve(req.result);
@@ -31,8 +35,9 @@ export async function fileFingerprint(file:Blob){
   return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
 }
 export async function archiveFile(file:File,fingerprint?:string){
+  const owner=scope;
   const id=fingerprint??await fileFingerprint(file);
-  await request("receipts","readwrite",s=>s.put({fingerprint:id,name:file.name,blob:file,addedAt:new Date().toISOString()} satisfies ArchivedFile));
+  await request("receipts","readwrite",s=>s.put({fingerprint:id,name:file.name,blob:file,addedAt:new Date().toISOString()} satisfies ArchivedFile),owner);
   return id;
 }
 export const getArchivedFile=(fingerprint:string)=>request<ArchivedFile|undefined>("receipts","readonly",s=>s.get(fingerprint));
@@ -42,3 +47,8 @@ export function downloadBlob(blob:Blob,name:string){
   const url=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+
+export const readLegacySnapshot=()=>request<unknown>("state","readonly",s=>s.get("snapshot"),"");
+export const readLegacyFiles=()=>request<ArchivedFile[]>("receipts","readonly",s=>s.getAll(),"");
+export const readAccountDraft=(owner:string)=>request<unknown>("state","readonly",s=>s.get("draft"),owner);
+export const writeAccountDraft=(owner:string,draft:unknown)=>request("state","readwrite",s=>s.put(draft,"draft"),owner);

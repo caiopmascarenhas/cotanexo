@@ -13,9 +13,13 @@ import {
   savePool,
   deletePool,
   linkPoolGames,
+  gameSelectors,
+  poolSelectors,
   STORAGE,
   snapshotSchema,
 } from "./vault";
+import {persistDraft,readDraft} from "../services/accountDraft";
+async function savedSnapshot(){const v=store.getState().vault;const snapshot=snapshotSchema.parse({version:1,games:gameSelectors.selectAll(v),pools:poolSelectors.selectAll(v.pools),draws:Object.values(v.draws)});expect(await persistDraft("owner-a",{snapshot,revision:1,dirty:true})).toBe(true);expect(await readDraft("owner-b")).toBeNull();expect(data.has(STORAGE)).toBe(false);return (await readDraft("owner-a"))!.snapshot;}
 import type { Game } from "../domain/lotteries";
 const game: Game = {
   id: "abc",
@@ -34,16 +38,16 @@ describe("persistência", () => {
     store.dispatch(deleteGame(game.id));
     data.clear();
   });
-  it("persiste o registro via middleware e valida o snapshot", () => {
+  it("persiste o registro por conta e valida o snapshot", async () => {
     store.dispatch(saveGame(game));
-    expect(snapshotSchema.parse(JSON.parse(data.get(STORAGE)!)).games).toEqual([
+    expect((await savedSnapshot()).games).toEqual([
       game,
     ]);
   });
-  it("persiste exclusão", () => {
+  it("persiste exclusão", async () => {
     store.dispatch(saveGame(game));
     store.dispatch(deleteGame(game.id));
-    expect(snapshotSchema.parse(JSON.parse(data.get(STORAGE)!)).games).toEqual(
+    expect((await savedSnapshot()).games).toEqual(
       [],
     );
   });
@@ -69,15 +73,15 @@ describe("persistência de bolões", () => {
     expect(
       snapshotSchema.parse({ version: 1, games: [game], draws: [] }).pools,
     ).toEqual([]));
-  it("salva participantes e vínculos no mesmo snapshot", () => {
+  it("salva participantes e vínculos no mesmo snapshot", async () => {
     store.dispatch(savePool(p));
     store.dispatch(saveGame(game));
     store.dispatch(linkPoolGames({ poolId: p.id, gameIds: [game.id] }));
-    const snap = snapshotSchema.parse(JSON.parse(data.get(STORAGE)!));
+    const snap = (await savedSnapshot());
     expect(snap.pools).toEqual([p]);
     expect(snap.games[0]?.poolId).toBe(p.id);
   });
-  it("limpeza em lote preserva bolões, participantes e jogos não selecionados", () => {
+  it("limpeza em lote preserva bolões, participantes e jogos não selecionados", async () => {
     const extra = { ...game, id: "extra", poolId: p.id };
     const keep = { ...game, id: "keep", poolId: p.id };
     try {
@@ -86,7 +90,7 @@ describe("persistência de bolões", () => {
       store.dispatch(saveGame(extra));
       store.dispatch(saveGame(keep));
       store.dispatch(deleteGames([game.id, extra.id]));
-      const snap = snapshotSchema.parse(JSON.parse(data.get(STORAGE)!));
+      const snap = (await savedSnapshot());
       expect(snap.games).toEqual([keep]);
       expect(snap.pools).toEqual([p]);
     } finally {
@@ -94,11 +98,11 @@ describe("persistência de bolões", () => {
       store.dispatch(deleteGame(keep.id));
     }
   });
-  it("excluir bolão desvincula, mas não apaga comprovante", () => {
+  it("excluir bolão desvincula, mas não apaga comprovante", async () => {
     store.dispatch(savePool(p));
     store.dispatch(saveGame({ ...game, poolId: p.id }));
     store.dispatch(deletePool(p.id));
-    const snap = snapshotSchema.parse(JSON.parse(data.get(STORAGE)!));
+    const snap = (await savedSnapshot());
     expect(snap.pools).toEqual([]);
     expect(snap.games[0]?.id).toBe(game.id);
     expect(snap.games[0]?.poolId).toBeUndefined();

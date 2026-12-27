@@ -36,7 +36,7 @@ export function loadSnapshot(): Snapshot {
     return { version: 1, games: [], draws: [], pools: [] };
   }
 }
-const saved = loadSnapshot();
+const saved:Snapshot = {version:1,games:[],pools:[],draws:[]};
 const initial = adapter.setAll(
   adapter.getInitialState({
     draws: Object.fromEntries(

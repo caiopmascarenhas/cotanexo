@@ -1,0 +1,18 @@
+.account-page{min-height:100dvh;display:grid;place-items:center;margin:0;padding:24px;background:inherit;color:inherit}
+.account-card{width:min(100%,440px);display:grid;gap:18px;padding:28px;margin:0}
+.account-card h1{margin:0;font-size:clamp(24px,5vw,32px)}
+.account-card p{margin:0}
+.account-brand{display:flex;align-items:center;gap:12px;font-size:23px}
+.account-brand .logo{width:52px;height:52px;display:grid;place-items:center}
+.account-card .form{gap:14px}
+.account-card .form-grid{grid-template-columns:1fr}
+.account-top-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.invite-card{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:14px;overflow-wrap:anywhere}
+.invite-card p,.invite-card h3{margin:0}
+.invite-list{display:grid;gap:12px}
+.invite-actions{display:flex;flex-wrap:wrap;gap:8px}
+.invite-actions button{flex:1;min-width:fit-content}
+.account-status{overflow-wrap:anywhere}
+@media(max-width:600px){.account-page{padding:16px}.account-card{padding:20px}.account-top-actions{gap:4px}.account-top-actions .invite-label{display:none}}
+
+.account-top-actions .secondary{min-height:40px;padding:8px 10px}

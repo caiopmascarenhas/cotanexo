@@ -16,6 +16,7 @@ import {
   Link2,
   RefreshCw,
   ChevronRight,
+  Share2,
 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "../app/hooks";
 import {
@@ -36,6 +37,7 @@ import PoolLedger from "./PoolLedger";
 import {syncResults} from "../app/syncResults";
 
 type Props = {
+  onShare: (poolId:string)=>void;
   onRegister: (poolId: string) => void;
   onEditGame: (game: Game) => void;
   onReviewGame: (game: Game) => void;
@@ -48,7 +50,7 @@ const resultLabels = {
   review: "Conferência manual",
 };
 
-export default function Pools({ onRegister, onEditGame, onReviewGame }: Props) {
+export default function Pools({ onShare,onRegister, onEditGame, onReviewGame }: Props) {
   const {t,i18n}=useTranslation();
   const [exportOpen, setExportOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -256,6 +258,7 @@ export default function Pools({ onRegister, onEditGame, onReviewGame }: Props) {
               </p>
             </div>
             <div className="pool-actions">
+              <button className="secondary" onClick={()=>onShare(pool.id)}><Share2 size={17}/>{t("Compartilhar")}</button>
               <button className="secondary" onClick={() => setEdit(pool)}>
                 <Pencil size={17} />{" "}{t("Editar")}
               </button>

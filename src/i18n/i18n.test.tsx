@@ -90,7 +90,7 @@ describe("complete localization", () => {
     ["es","Resumen","Mis grupos","Limpiar juegos","01/02/2027","Compra:","2× 5 aciertos"],
   ])("renders the main interface and dynamic values in %s",async (lang,nav,pools,cleanup,date,purchase,detail)=>{
     await i18n.changeLanguage(lang);
-    const html = renderToStaticMarkup(<Provider store={store}><App/><Pools onRegister={()=>{}} onEditGame={()=>{}} onReviewGame={()=>{}}/><CleanupSettings backup={()=>{}} onDeleted={()=>{}}/></Provider>);
+    const html = renderToStaticMarkup(<Provider store={store}><App/><Pools onShare={()=>{}} onRegister={()=>{}} onEditGame={()=>{}} onReviewGame={()=>{}}/><CleanupSettings backup={()=>{}} onDeleted={()=>{}}/></Provider>);
     expect(html).toContain(nav);
     expect(html).toContain(pools);
     expect(html).toContain(cleanup);

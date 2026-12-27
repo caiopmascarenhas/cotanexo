@@ -23,6 +23,8 @@ import {
   Wallet,
   TicketCheck,
   Users,
+  Mail,
+  Share2,
 } from "lucide-react";
 import { useAppDispatch, useAppSelector, useAppStore } from "./app/hooks";
 import {
@@ -50,6 +52,9 @@ import GameForm from "./components/GameForm";
 import Results from "./components/Results";
 import Pools from "./components/Pools";
 import Insights from "./components/Insights";
+import {useAccount} from "./components/AccountWorkspace";
+import Invitations from "./components/Invitations";
+import type {Target} from "./services/invitations";
 import CloudSettings from "./components/CloudSettings";
 import ArchiveSettings from "./components/ArchiveSettings";
 import InstallSettings from "./components/InstallSettings";
@@ -75,9 +80,11 @@ const statusLabels = {
   review: "Conferir manualmente",
 };
 export default function App() {
+  const account=useAccount();
   const preferences = usePreferences();
   const {t} = preferences;
   const nav = baseNav.map(n=>({...n,label:t(n.label),short:t(n.short)}));
+  const [invites,setInvites]=useState<Target|true|null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const dispatch = useAppDispatch(),
     store = useAppStore();
@@ -208,6 +215,7 @@ export default function App() {
           </small>
         </div>
         <div className="actions">
+          <button className="icon-btn" title={t("Compartilhar")} aria-label={t("Compartilhar")} onClick={()=>setInvites({kind:"game",id:g.id})}><Share2 size={17}/></button>
           <button
             className="icon-btn"
             title={t("Editar")}
@@ -320,7 +328,7 @@ export default function App() {
           <ShieldCheck size={20} />
           <div>
             <b>{t("Seus dados, só seus")}</b>
-            <small>{t("Armazenamento no dispositivo")}</small>
+            <small>{t("Sincronização privada na nuvem")}</small>
           </div>
         </div>
       </aside>
@@ -335,11 +343,12 @@ export default function App() {
               <strong>{nav.find((n) => n.id === page)?.label}</strong>
             </div>
           </div>
-          <button className="primary" onClick={() => setForm(true)}>
+          <div className="account-top-actions"><button className="secondary" title={t("Convites")} aria-label={t("Convites")} onClick={()=>setInvites(true)}><Mail size={19}/><span className="invite-label">{t("Convites")}</span></button><button className="primary" onClick={() => setForm(true)}>
             <Plus size={20} /> <span>{t("Novo jogo")}</span>
-          </button>
+          </button></div>
         </header>
         <div className="content">
+          {account&&(account.status==="error"||account.status==="conflict")&&<div className="notice warning" role="status">{t(account.status==="conflict"?"Outra sessão alterou os registros. Seu rascunho foi preservado.":"Sincronização indisponível. Tente novamente.")} <button className="text-btn" onClick={()=>go("settings")}>{t("Configurações")}</button></div>}
           {v.storageError && (
             <div className="notice warning">
               {t("Armazenamento indisponível ou cheio. Exporte um backup antes de sair.")}
@@ -457,6 +466,7 @@ export default function App() {
           )}
           {page === "pools" && (
             <Pools
+              onShare={(id)=>setInvites({kind:"pool",id})}
               onRegister={(id) => {
                 setFormPoolId(id);
                 setForm(true);
@@ -487,7 +497,7 @@ export default function App() {
               <section className="panel settings">
                 <h2>{t("Backup dos dados")}</h2>
                 <p>
-                  {t("Os registros são armazenados no navegador. Exporte regularmente para evitar perdas ao limpar os dados do dispositivo. O backup não contém os arquivos originais.")}
+                  {t("Os registros são sincronizados com sua conta. Você também pode exportar uma cópia de segurança. O backup não contém os arquivos originais.")}
                 </p>
                 <button className="secondary" onClick={backup}>
                   <ArrowDownToLine size={19} />{" "}{t("Exportar backup")}
@@ -537,6 +547,7 @@ export default function App() {
           </button>
         ))}
       </nav>
+      {invites&&<Invitations target={invites===true?undefined:invites} close={()=>setInvites(null)}/>}
       {exportOpen && <ExportReports kind="games" ids={filtered.map(r=>r.g.id)} close={()=>setExportOpen(false)}/>}
       {form && (
         <GameForm
@@ -551,7 +562,7 @@ export default function App() {
       {deleteId && (
         <Modal size="compact" title={t("Excluir registro?")} close={() => setDeleteId(null)}>
           <p>
-            {t("Este jogo será removido deste dispositivo. O comprovante original não será afetado.")}
+            {t("Este jogo será removido da sua conta. O comprovante original não será afetado.")}
           </p>
           <div className="modal-actions">
             <button className="secondary" onClick={() => setDeleteId(null)}>
