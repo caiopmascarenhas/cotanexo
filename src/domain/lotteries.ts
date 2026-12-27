@@ -120,6 +120,7 @@ export const modes = {
 } as const;
 export type Mode = keyof typeof modes;
 const schemaModes = Object.keys(modes) as [Mode, ...Mode[]];
+export const displayModeKeys: readonly Mode[] = ["megasena","megadavirada","lotofacil","quina","lotomania","timemania","duplasena","federal","loteca","diadesorte","supersete","maismilionaria"];
 export const modeKeys = schemaModes.filter(m => m !== "megadavirada") as [Mode, ...Mode[]];
 export const displayMode = (mode: Mode, contest: number): Mode =>
   (mode === "megasena" || mode === "megadavirada") && isViradaContest(contest) ? "megadavirada" : contestMode(mode, contest);
