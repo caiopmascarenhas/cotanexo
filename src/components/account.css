@@ -47,3 +47,6 @@
 .cloud-settings.settings > .text-btn{justify-content:center;border-top:1px solid var(--line);border-radius:0;margin-top:4px;padding:12px}
 .cloud-settings .account-status{margin:0}
 .cloud-settings .spin{animation:auth-spin .8s linear infinite}
+
+.account-loading{color:#70ad58}
+.account-loading > svg{animation:auth-spin .8s linear infinite}
