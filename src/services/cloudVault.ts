@@ -16,7 +16,11 @@ export async function readCloudBackup(userId:string):Promise<CloudBackup|null>{
   return data?parseCloudBackup(data):null;
 }
 export async function saveCloudBackup(userId:string,snapshot:Snapshot,expectedRevision:number|null):Promise<CloudBackup>{
-  const valid=snapshotSchema.parse(snapshot);
+  // PostgreSQL JSONB cannot store U+0000, including in imported receipt text.
+  const sanitized: unknown = JSON.parse(JSON.stringify(snapshot, (_key, value: unknown) =>
+    typeof value === "string" ? value.replace(/\u0000/g, "") : value
+  ));
+  const valid=snapshotSchema.parse(sanitized);
   if(new Blob([JSON.stringify(valid)]).size>MAX_BYTES)throw Error("Backup too large");
   const table=client().from("loteria_vaults");
   const row={snapshot:valid,revision:(expectedRevision??0)+1,updated_at:new Date().toISOString()};
