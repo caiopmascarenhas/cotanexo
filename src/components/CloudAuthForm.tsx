@@ -1,5 +1,5 @@
 import {useId,useState,type FormEvent} from "react";
-import {ArrowLeft,Eye,EyeOff} from "lucide-react";
+import {ArrowLeft,Eye,EyeOff,LoaderCircle} from "lucide-react";
 import {useTranslation} from "react-i18next";
 import {supabase,authReturnUrl} from "../services/supabase";
 function PasswordField({label,value,onChange,minLength,autoComplete}:{label:string;value:string;onChange:(value:string)=>void;minLength:number;autoComplete:"new-password"|"current-password"}){
@@ -24,12 +24,12 @@ export default function CloudAuthForm({recover=false,onCompleted}:{recover?:bool
   try{
    if(recover){const {error}=await supabase.auth.updateUser({password});if(error)throw error;setMessage(t("Senha atualizada."));onCompleted?.();}
    else if(mode==="login"){const {error}=await supabase.auth.signInWithPassword({email:email.trim(),password});if(error)throw error;setPassword("");}
-   else if(mode==="signup"){const {error}=await supabase.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:authReturnUrl()}});if(error)throw error;setMessage(t("Verifique seu e-mail para confirmar a conta."));setPassword("");}
+   else if(mode==="signup"){const {error}=await supabase.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:authReturnUrl()}});if(error)throw error;setMode("login");setConfirmation("");setMessage(t("Verifique seu e-mail para confirmar a conta."));setPassword("");}
    else{const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:authReturnUrl()});if(error)throw error;setMessage(t("Se a conta existir, você receberá instruções por e-mail."));}
   }catch{setFailed(true);setMessage(t("Não foi possível concluir. Confira os dados e tente novamente."));}finally{setBusy(false);}
  }
  const change=(next:typeof mode)=>{setMode(next);setMessage("");setPassword("");setConfirmation("");setFailed(false);};
- return <form className="form" onSubmit={submit}>
+ return <form className="form auth-form" onSubmit={submit}>
   {!recover&&<div className="auth-form-heading">
    {mode!=="login"&&<button className="icon-btn auth-back" type="button" disabled={busy} aria-label={t("Voltar")} title={t("Voltar")} onClick={()=>change("login")}><ArrowLeft size={22} aria-hidden="true"/></button>}
    <h2>{t(mode==="login"?"Entrar":mode==="signup"?"Criar conta":"Esqueci minha senha")}</h2>
@@ -38,7 +38,7 @@ export default function CloudAuthForm({recover=false,onCompleted}:{recover?:bool
   {(recover||mode!=="reset")&&<PasswordField key={recover?"recovery":mode} label={recover?t("Nova senha"):t("Senha")} minLength={recover||mode==="signup"?8:1} autoComplete={recover||mode==="signup"?"new-password":"current-password"} value={password} onChange={setPassword}/>}
   {(recover||mode==="signup")&&<PasswordField key={recover?"recovery-confirm":"signup-confirm"} label={t("Confirmar senha")} minLength={8} autoComplete="new-password" value={confirmation} onChange={setConfirmation}/>}
   {message&&<p role="status" className={failed?"error":"notice"}>{message}</p>}
-  <button className="primary" disabled={busy||!supabase} type="submit">{busy?t("Aguarde…"):recover?t("Salvar nova senha"):mode==="login"?t("Entrar"):mode==="signup"?t("Criar conta"):t("Enviar recuperação")}</button>
-  {!recover&&mode==="login"&&<div className="form-grid"><button className="secondary" type="button" onClick={()=>change("signup")}>{t("Criar conta")}</button><button className="secondary" type="button" onClick={()=>change("reset")}>{t("Esqueci minha senha")}</button></div>}
+  <button className="primary auth-submit" aria-busy={busy} aria-label={busy?t("Aguarde…"):undefined} disabled={busy||!supabase} type="submit">{busy?<LoaderCircle size={22} className="spin" aria-hidden="true"/>:recover?t("Salvar nova senha"):mode==="login"?t("Entrar"):mode==="signup"?t("Criar conta"):t("Enviar recuperação")}</button>
+  {!recover&&mode==="login"&&<div className="form-grid"><button className="secondary" disabled={busy} type="button" onClick={()=>change("signup")}>{t("Criar conta")}</button><button className="secondary" type="button" onClick={()=>change("reset")}>{t("Esqueci minha senha")}</button></div>}
  </form>;
 }
