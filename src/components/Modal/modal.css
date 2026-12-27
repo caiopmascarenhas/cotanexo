@@ -96,21 +96,13 @@
   .modal-layer,.modal-panel,.modal-layer-closing,.modal-layer-closing .modal-panel { animation: none; }
 }
 
-/* Bottom sheets on every viewport; only the body scrolls. */
-.modal-layer { align-items:end; justify-items:center; padding-bottom:0; }
-.modal-panel { border-radius:24px 24px 0 0; border-bottom:0; animation:sheet-in 240ms cubic-bezier(.2,.85,.35,1) both; }
-.modal-header { padding-top:28px; }
-.modal-handle { display:block; position:absolute; width:36px; height:4px; border-radius:4px; background:#d0dbd0; top:9px; left:calc(50% - 18px); }
-.modal-layer-closing .modal-panel { animation:sheet-out 180ms ease-in both; }
-@keyframes sheet-in { from {transform:translateY(100%);} to {transform:translateY(0);} }
-@keyframes sheet-out { to {transform:translateY(100%);} }
-@media (prefers-reduced-motion:reduce) { .modal-panel,.modal-layer-closing .modal-panel { animation:none; } }
-
-
 /* Async imports need a definite sheet height, not the initial compact content size. */
 .modal-panel-expanded {
   height: 100%;
-  max-height: 100%;
+  max-height: min(100%, 92dvh);
+}
+@media (max-width: 767px) {
+  .modal-panel-expanded { max-height: 100%; }
 }
 .modal-panel-expanded .modal-body {
   overflow-anchor: none;
