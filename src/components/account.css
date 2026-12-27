@@ -26,3 +26,17 @@
 .auth-password-toggle{position:absolute;top:50%;right:2px;transform:translateY(-50%);width:44px;min-height:44px;z-index:1;border-radius:10px}
 .auth-password-toggle:active:not(:disabled){transform:translateY(-50%) scale(.98)}
 .auth-password-input input::-ms-reveal,.auth-password-input input::-ms-clear{display:none}
+
+/* Authentication layout */
+.account-page .account-card{box-sizing:border-box;width:min(100%,440px);min-width:0;padding:32px;gap:20px;border-radius:24px}
+.account-card .auth-form{gap:16px;min-width:0}
+.auth-form-heading{position:relative;min-height:44px}
+.auth-form-heading h2{font-size:20px;line-height:1.3}
+.auth-back{border:0;background:transparent}
+.account-card .auth-form input{box-sizing:border-box;width:100%;min-height:50px;font-size:16px}
+.account-card .auth-submit{width:100%;min-height:50px;display:flex;align-items:center;justify-content:center}
+.auth-submit .spin{animation:auth-spin .8s linear infinite}
+@keyframes auth-spin{to{transform:rotate(360deg)}}
+.account-card .auth-form .form-grid{gap:8px}
+.account-card .auth-form .form-grid button{min-height:44px}
+@media(max-width:600px){.account-page .account-card{padding:22px;gap:16px;border-radius:18px}}
