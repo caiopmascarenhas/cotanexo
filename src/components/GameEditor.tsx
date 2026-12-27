@@ -9,6 +9,7 @@ import { Plus, Check } from "lucide-react";
 import {
   gameSchema,
   contestMode,
+  displayMode,
   modes,
   modeKeys,
   type Game,
@@ -16,12 +17,13 @@ import {
 } from "../domain/lotteries";
 import type { ReadyReceipt } from "../services/receiptBatch";
 import { useAppDispatch } from "../app/hooks";
-import { saveGame, poolSelectors } from "../features/vault";
+import { saveGame, poolSelectors,gameSelectors,importSnapshot } from "../features/vault";
 
 import { LoadingHint } from "./Skeleton/Skeleton";
 import ContestBrowser, { useLatestContest } from "./ContestBrowser";
 import { toDateInput, knownContestDate } from "../domain/contests";
 import { useGetDrawQuery } from "../services/lotteryApi";
+import { duplicateGames, gameSignature } from "../domain/importIdentity";
 import { useAppSelector } from "../app/hooks";
 import { key } from "../domain/lotteries";
 import NumberPicker from "./NumberPicker/NumberPicker";
@@ -48,8 +50,10 @@ export default function GameEditor({
   const {t}=useTranslation("screens.games.editor");
   const dispatch = useAppDispatch();
   const pools = useAppSelector((s) => poolSelectors.selectAll(s.vault.pools));
+  const existingGames=useAppSelector(s=>gameSelectors.selectAll(s.vault));
+  const [duplicatesConfirmed,setDuplicatesConfirmed]=useState("");
   const [poolId, setPoolId] = useState(existing?.poolId ?? initialPoolId ?? "");
-  const [mode, setMode] = useState<Mode>(existing?.mode ?? receipt?.parsed.mode ?? "megasena"),
+  const [mode, setMode] = useState<Mode>((existing ? displayMode(existing.mode,existing.contest) : receipt?.parsed.mode) ?? "megasena"),
     [contest, setContest] = useState<string | undefined>(
       existing ? String(existing.contest) : receipt?.parsed.contest,
     ),
@@ -104,7 +108,7 @@ export default function GameEditor({
         );
   const drawDate =
     enteredDrawDate ??
-    (existing?.contest === contestNumber && existing?.mode === mode
+    (existing?.contest === contestNumber && contestMode(existing.mode,existing.contest) === contestMode(mode,contestNumber)
       ? derivedDate || toDateInput(existing.drawDate)
       : derivedDate);
 
@@ -126,16 +130,20 @@ export default function GameEditor({
         contest: contestNumber,
         drawDate: drawDate || undefined,
         poolId: poolId || undefined,
+        poolAllocation:existing?.poolId===poolId?existing?.poolAllocation:undefined,
         numbers: ticketNumbers(mode, draft),
         cost: Number(cost),
         date,
         note,
         extra,
         source,
+        sourceFingerprint: existing?.sourceFingerprint ?? receipt?.fingerprint,
+        sourceName: existing?.sourceName ?? receipt?.name,
+        claimedAt: existing&&gameSignature(existing)===gameSignature({mode,contest:contestNumber,numbers:ticketNumbers(mode,draft),extra})?existing.claimedAt:undefined,
         createdAt: existing?.createdAt ?? new Date().toISOString(),
         manual:
           existing?.manual &&
-          existing.mode === mode &&
+          contestMode(existing.mode,existing.contest) === contestMode(mode,contestNumber) &&
           existing.contest === contestNumber &&
           existing.numbers.join(" ") ===
             ticketNumbers(mode, draft).join(" ")
@@ -154,7 +162,12 @@ export default function GameEditor({
       setError({key:"single",ns:"screens.games.editor"});
       return;
     }
-    for (const p of parsed) if (p.success) dispatch(saveGame(p.data));
+    const games=parsed.flatMap(p=>p.success?[p.data]:[]);
+    const signature=games.map(gameSignature).join("|");
+    if(duplicatesConfirmed!==signature && duplicateGames(games,existingGames.filter(g=>g.id!==existing?.id)).length){
+      setError({key:"duplicateCheck",ns:"screens.games.editor"});setDuplicatesConfirmed(signature);return;
+    }
+    dispatch(importSnapshot({version:1,games,pools:[],draws:[]}));
     onSaved();
   };
   return (
@@ -192,7 +205,7 @@ export default function GameEditor({
               setEnteredDrawDate(undefined);
             }}
           >
-            {modeKeys.map((k) => (
+            {[...modeKeys,"megadavirada" as const].map((k) => (
               <option key={k} value={k}>
                 {modes[k].name}
               </option>
@@ -214,7 +227,7 @@ export default function GameEditor({
               }}
               onBlur={() => {
                 const n = Number(contestValue);
-                const correctMode = contestMode(mode, n);
+                const correctMode = displayMode(mode, n);
                 if (correctMode !== mode) setMode(correctMode);
                 setLookupContest(n || undefined);
               }}
@@ -329,7 +342,7 @@ export default function GameEditor({
         )}
         <button className="primary wide" disabled={disabled} type="submit">
           <Plus size={19} />
-          {existing ? t("saveEdit") : batch ? t("saveFile") : t("save")}
+          {duplicatesConfirmed?t("saveDuplicate"):existing ? t("saveEdit") : batch ? t("saveFile") : t("save")}
         </button>
         {onSkip && <button type="button" className="secondary wide" onClick={onSkip} disabled={disabled}>{t("skip")}</button>}
       </form>

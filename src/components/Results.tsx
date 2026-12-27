@@ -13,7 +13,7 @@ import {
 import { useGetDrawQuery } from "../services/lotteryApi";
 import {
   modeKeys,
-  contestMode,
+  displayMode,
   modes,
   key,
   money,
@@ -121,7 +121,7 @@ function DrawCard({ d }: { d: Draw }) {
   return (
     <article className="draw-card">
       <div className="spread">
-        <ModeTag mode={d.mode} />
+        <ModeTag mode={d.mode} contest={d.contest} />
         <span className="muted">{t("label3")} {d.contest}</span>
       </div>
       <h2>{formatDate(d.date)}</h2>
@@ -204,7 +204,7 @@ export default function Results() {
         className="searchbar panel"
         onSubmit={(e) => {
           e.preventDefault();
-          if (input) setMode(contestMode(mode, Number(input)));
+          if (input) setMode(displayMode(mode, Number(input)));
           setContest(input ? Number(input) : undefined);
         }}
       >
@@ -218,7 +218,7 @@ export default function Results() {
               setInput("");
             }}
           >
-            {modeKeys.map((k) => (
+            {[...modeKeys,"megadavirada" as const].map((k) => (
               <option key={k} value={k}>
                 {modes[k].name}
               </option>
@@ -252,10 +252,10 @@ export default function Results() {
           <RefreshCw size={20} />
         </button>
       </form>
-      {upcoming && latest && <article className="draw-card scheduled-card" style={{marginBottom:16}}>
+      {upcoming && <article className="draw-card scheduled-card" style={{marginBottom:16}}>
         <div className="spread"><strong>{t("label21")}</strong><span className="status pending">{t("label22")}</span></div>
         <div className="spread"><ModeTag mode={mode}/><span>{t("label3")} {upcoming.contest}</span></div>
-        {latest.nextContest === upcoming.contest && latest.nextPrize > 0 && <div><small>{t("label23")}</small><h2>{money(latest.nextPrize)}</h2></div>}
+        {latest?.nextContest === upcoming.contest && latest.nextPrize > 0 && <div><small>{t("label23")}</small><h2>{money(latest.nextPrize)}</h2></div>}
         <div className="draw-meta"><Calendar size={18}/><span>{formatDate(upcoming.date)}</span></div>
       </article>}
       <section id="contest-detail" className="contest-detail">

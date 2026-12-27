@@ -35,5 +35,9 @@
   "unpaid": "Pendiente",
   "unassignedShares": "Participaciones sin asignar",
   "unassigned": "Sin asignar",
-  "disclaimer": "Importes conocidos; confirme los resultados oficiales."
+  "disclaimer": "Importes conocidos; confirme los resultados oficiales.",
+  "date": "Fecha",
+  "kind": "Tipo",
+  "ledger": "Movimientos",
+  "payout": "Premio repartido"
 }

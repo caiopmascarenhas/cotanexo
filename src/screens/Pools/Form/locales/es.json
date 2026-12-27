@@ -26,5 +26,7 @@
   "customCosts": "Importes personalizados",
   "customHint": "Los importes de referencia definen las proporciones. Si cambia el coste de los juegos, se recalcula el reparto.",
   "weight": "Importe de referencia (R$)",
-  "customError": "Asigna todas las cuotas y al menos una aportación positiva para usar importes personalizados."
+  "customError": "Asigna todas las cuotas y al menos una aportación positiva para usar importes personalizados.",
+  "agreement": "Acuerdo del grupo",
+  "historyHint": "Los cambios de cuotas conservan el reparto de comprobantes anteriores."
 }

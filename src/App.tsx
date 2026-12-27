@@ -3,7 +3,7 @@ import { Preferences, usePreferences } from "./components/Preferences";
 import { Select } from "./components/Pickers";
 import ExportReports from "./components/ExportReports";
 import { formatDate } from "./domain/contests";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   LayoutDashboard,
   Ticket,
@@ -39,6 +39,7 @@ import {
   key,
   modes,
   modeKeys,
+  displayMode,
   money,
   type Game,
   type Mode,
@@ -48,6 +49,13 @@ import { Balls, ModeTag, Modal, Pagination } from "./components/Shared";
 import GameForm from "./components/GameForm";
 import Results from "./components/Results";
 import Pools from "./components/Pools";
+import Insights from "./components/Insights";
+import ArchiveSettings from "./components/ArchiveSettings";
+import InstallSettings from "./components/InstallSettings";
+import {syncResults} from "./app/syncResults";
+import {claimDeadline} from "./domain/synchronization";
+import {getArchivedFile,downloadBlob} from "./services/localVault";
+import "./components/smart.css";
 import CleanupSettings from "./components/Cleanup/CleanupSettings";
 import { Skeleton, LoadingHint, ResultSkeleton } from "./components/Skeleton/Skeleton";
 type Page = "home" | "games" | "pools" | "results" | "prizes" | "settings";
@@ -106,37 +114,29 @@ export default function App() {
     setSearch("");
     window.scrollTo({ top: 0, behavior: "instant" });
   };
-  async function syncAll() {
-    setSync(true);
-    setMessage([]);
-    let count = 0,
-      errors = 0;
-    const seen = new Set<string>();
-    for (const { g } of records) {
-      const k = key(g.mode, g.contest);
-      if (seen.has(k)) continue;
-      seen.add(k);
-      const req = dispatch(
-        lotteryApi.endpoints.getDraw.initiate(
-          { mode: g.mode, contest: g.contest },
-          { subscribe: false, forceRefetch: true },
-        ),
-      );
-      try {
-        await req.unwrap();
-        count++;
-      } catch {
-        errors++;
-      } finally {
-        req.unsubscribe();
+  async function syncAll(manual=true) {
+    if(!navigator.onLine)return;
+    setSync(true);if(manual)setMessage([]);
+    try{
+      const {updated,errors,newWinners}=await syncResults({manual});
+      if(manual||newWinners)setMessage([
+        {key:"{{count}} concurso(s) atualizado(s).",count:updated},
+        ...(errors?[{key:"{{count}} não puderam ser consultados.",count:errors}]:[]),
+        ...(newWinners?[{key:"{{count}} novo(s) jogo(s) premiado(s).",count:newWinners}]:[])
+      ]);
+      if(newWinners&&typeof Notification!=="undefined"&&Notification.permission==="granted"){
+        const title=t("Novos resultados");const body=t("{{count}} novo(s) jogo(s) premiado(s).",{count:newWinners});
+        if(navigator.serviceWorker)void navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,{body})).catch(()=>{});
+        else try{new Notification(title,{body});}catch{}
       }
-    }
-    setSync(false);
-    setMessage([
-      {key:"{{count}} concurso(s) atualizado(s).",count},
-      ...(errors ? [{key:"{{count}} não puderam ser consultados.",count:errors}] : []),
-    ]);
+    }finally{setSync(false);}
   }
+  useEffect(()=>{
+    const check=()=>{if(document.visibilityState==="visible"&&games.length)void syncAll(false);};
+    check();const timer=window.setInterval(check,15*60_000);
+    window.addEventListener("focus",check);window.addEventListener("online",check);
+    return()=>{window.clearInterval(timer);window.removeEventListener("focus",check);window.removeEventListener("online",check);};
+  },[games.length]);
   function backup() {
     const state = store.getState().vault;
     const blob = new Blob(
@@ -176,9 +176,9 @@ export default function App() {
     ({ g, a }) =>
       (page !== "prizes" || a.status === "won") &&
       (filter === "all" || a.status === filter) &&
-      (modeFilter === "all" || g.mode === modeFilter) &&
+      (modeFilter === "all" || displayMode(g.mode,g.contest) === modeFilter) &&
       (!search ||
-        [modes[g.mode].name, String(g.contest), g.note, g.numbers.join(" ")]
+        [modes[displayMode(g.mode,g.contest)].name, String(g.contest), g.note, g.numbers.join(" ")]
           .join(" ")
           .toLowerCase()
           .includes(search.toLowerCase())),
@@ -187,7 +187,7 @@ export default function App() {
   const renderGame = ({ g, a }: (typeof records)[number]) => (
     <article className="game-card" key={g.id}>
       <div className="spread">
-        <ModeTag mode={g.mode} />
+        <ModeTag mode={g.mode} contest={g.contest} />
         {sync && a.status === "pending" && !v.draws[key(g.mode, g.contest)] ? <Skeleton width={83} height={23}/> : <span className={"status " + a.status}>{t(statusLabels[a.status])}</span>}
       </div>
       <div className="spread game-heading">
@@ -236,6 +236,8 @@ export default function App() {
       />
       {g.extra && <small>{g.extra}</small>}
       {g.note && <p className="note">{g.note}</p>}
+      {g.sourceFingerprint&&<button className="text-btn" onClick={()=>void getArchivedFile(g.sourceFingerprint!).then(f=>f?downloadBlob(f.blob,f.name):setMessage([{key:"Arquivo original indisponível neste dispositivo."}])).catch(()=>setMessage([{key:"Arquivo original indisponível neste dispositivo."}]))}>{t("Baixar comprovante")}</button>}
+      {a.status==="won"&&<div className="form"><small>{g.claimedAt?t("Resgate registrado"):t("Resgate não registrado")}{!g.claimedAt&&claimDeadline(v.draws[key(g.mode,g.contest)]?.date)?" · "+formatDate(claimDeadline(v.draws[key(g.mode,g.contest)]?.date)):""}</small><button className="secondary" onClick={()=>dispatch(saveGame({...g,claimedAt:g.claimedAt?undefined:new Date().toISOString()}))}>{t(g.claimedAt?"Desfazer resgate":"Marcar resgatado")}</button></div>}
       <div className="game-footer">
         {sync && a.status === "pending" && !v.draws[key(g.mode, g.contest)] ? <div className="skeleton-game-result"><Skeleton width="75%"/><Skeleton width="45%" height={10}/></div> : <>
         <span>
@@ -350,7 +352,7 @@ export default function App() {
               </button>
             </div>
           )}
-          {page === "home" && <Home hasGames={!!games.length} recentGames={records.slice(0,4).map(renderGame)} stats={stats} onCreate={()=>setForm(true)} onResults={()=>go("results")} onGames={()=>go("games")}/>}
+          {page === "home" && <><Home hasGames={!!games.length} recentGames={records.slice(0,4).map(renderGame)} stats={stats} onCreate={()=>setForm(true)} onResults={()=>go("results")} onGames={()=>go("games")}/><Insights onPrizes={()=>go("prizes")} onPools={()=>go("pools")} onCheck={()=>void syncAll()} syncing={sync}/></>}
           {(page === "games" || page === "prizes") && (
             <>
               <div className="page-head">
@@ -365,7 +367,7 @@ export default function App() {
                 <div className="page-actions"><button
                   className="secondary"
                   disabled={sync || !games.length}
-                  onClick={syncAll}
+                  onClick={()=>void syncAll()}
                 >
                   <RefreshCw size={18} className={sync ? "spin" : ""} />
                   {sync ? t("Consultando…") : t("Conferir resultados")}
@@ -405,7 +407,7 @@ export default function App() {
                   }}
                 >
                   <option value="all">{t("Todas modalidades")}</option>
-                  {modeKeys.map((k) => (
+                  {[...modeKeys,"megadavirada" as const].map((k) => (
                     <option key={k} value={k}>
                       {modes[k].name}
                     </option>
@@ -478,6 +480,9 @@ export default function App() {
                 </div>
               </div>
               <Preferences {...preferences}/>
+              <section className="panel settings"><h2>{t("Notificações")}</h2><p>{t("Receba avisos de novos resultados enquanto o aplicativo estiver aberto.")}</p><button className="secondary" onClick={()=>{if(typeof Notification!=="undefined")void Notification.requestPermission().then(p=>setMessage([{key:p==="granted"?"Notificações autorizadas.":"Notificações não autorizadas."}]));else setMessage([{key:"Notificações indisponíveis neste dispositivo."}]);}}>{t("Ativar notificações")}</button></section>
+              <ArchiveSettings/>
+              <InstallSettings/>
               <section className="panel settings">
                 <h2>{t("Backup dos dados")}</h2>
                 <p>

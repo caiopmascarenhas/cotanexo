@@ -26,8 +26,9 @@ export async function downloadTemplate() {
   x.writeFile(book, t("filename"));
 }
 export type ExcelDraft = { mode?: Mode; contest?: number; numbers: string; cost?: number; date: string; drawDate: string; note: string };
-export type ExcelRow = { id: string; label: string; draft?: ExcelDraft; suggestedMode?: Mode; suggestedContest?: number; error?: LocalizedMessage; rowNumber?: number };
+export type ExcelRow = { id: string; label: string; draft?: ExcelDraft; fingerprint?: string; sourceName?:string; suggestedMode?: Mode; suggestedContest?: number; error?: LocalizedMessage; rowNumber?: number };
 export type ExcelBatch = { rows: ExcelRow[]; participants: string[]; name: string };
+import { fileFingerprint } from "./localVault";
 import { toDateInput } from "../domain/contests";
 import { viradaEditions } from "../domain/megaVirada";
 
@@ -118,7 +119,7 @@ export function completeExcelRow(row: ExcelRow, defaults: Partial<ExcelDraft>): 
   const drawDate = d.drawDate || (matching ? defaults.drawDate : "") || "";
   const date = d.date || defaults.date || drawDate;
   if (!toDateInput(date)) return;
-  const parsed = gameSchema.safeParse({ id:row.id, mode,contest,numbers:parseNumbers(d.numbers),cost:d.cost ?? defaults.cost,date,drawDate:drawDate||undefined,note:d.note,extra:"",source:"manual",createdAt:new Date().toISOString() });
+  const parsed = gameSchema.safeParse({ id:row.id, mode,contest,numbers:parseNumbers(d.numbers),cost:d.cost ?? defaults.cost,date,drawDate:drawDate||undefined,note:d.note,extra:"",source:"manual",sourceFingerprint:row.fingerprint,sourceName:row.sourceName,createdAt:new Date().toISOString() });
   return parsed.success ? parsed.data : undefined;
 }
 export async function readExcel(files: File[]): Promise<ExcelBatch> {
@@ -126,12 +127,13 @@ export async function readExcel(files: File[]): Promise<ExcelBatch> {
   for (const file of files) {
     try {
       if (file.size > 10 * 1024 * 1024) throw new LocalizedError({key:"size",ns:"services.excelImport"});
+      const fingerprint=await fileFingerprint(file);
       const book = x.read(await file.arrayBuffer(), { type: "array" });
       for (const name of book.SheetNames) {
         const data = x.utils.sheet_to_json(book.Sheets[name], {header:1,defval:"",raw:false});
         const parsed = parseExcelSheet(file.name,name,data);
         if (rows.length+parsed.rows.length > 2000) throw new LocalizedError({key:"limit",ns:"services.excelImport"});
-        rows.push(...parsed.rows);
+        rows.push(...parsed.rows.map(row=>({...row,fingerprint,sourceName:file.name})));
         parsed.participants.forEach(n=>participants.add(n));
       }
     } catch (e) { rows.push({id:crypto.randomUUID(),label:file.name,error:messageFromError(e,{key:"error",ns:"services.excelImport"})}); }

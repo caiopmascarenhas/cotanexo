@@ -1,3 +1,4 @@
+import { isViradaContest } from "./megaVirada";
 import { displayLocale, translate } from "../i18n/format";
 import { z } from "zod";
 
@@ -120,6 +121,8 @@ export const modes = {
 export type Mode = keyof typeof modes;
 const schemaModes = Object.keys(modes) as [Mode, ...Mode[]];
 export const modeKeys = schemaModes.filter(m => m !== "megadavirada") as [Mode, ...Mode[]];
+export const displayMode = (mode: Mode, contest: number): Mode =>
+  (mode === "megasena" || mode === "megadavirada") && isViradaContest(contest) ? "megadavirada" : contestMode(mode, contest);
 export const contestMode = (mode: Mode, _contest: number): Mode =>
   mode === "megadavirada" ? "megasena" : mode;
 export const gameSchema = z
@@ -131,6 +134,14 @@ export const gameSchema = z
     cost: z.number().finite().nonnegative(),
     date: z.string(),
     drawDate: z.string().optional(),
+    poolAllocation: z.object({
+      totalShares:z.number().int().positive().max(1000000),
+      participants:z.array(z.object({id:z.string(),name:z.string(),shares:z.number().int().positive(),contributionPaid:z.boolean(),contributionWeight:z.number().int().nonnegative().optional()})).max(500),
+      contributionMode:z.enum(["shares","equal","custom"]).optional()
+    }).optional(),
+    sourceFingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+    sourceName: z.string().max(300).optional(),
+    claimedAt: z.string().optional(),
     poolId: z.string().min(1).optional(),
     note: z.string().max(1000),
     extra: z.string().max(100),
@@ -144,6 +155,11 @@ export const gameSchema = z
       .optional(),
   })
   .superRefine((g, ctx) => {
+    if(g.poolAllocation){
+      const {participants,totalShares}=g.poolAllocation;
+      if(participants.reduce((sum,p)=>sum+p.shares,0)>totalShares||new Set(participants.map(p=>p.id)).size!==participants.length)
+        ctx.addIssue({code:"custom",path:["poolAllocation"],message:"Cotas inválidas."});
+    }
     const m = modes[g.mode];
     const positional = g.mode === "supersete" || g.mode === "loteca";
     const max = g.mode === "supersete" ? 7 : m.max;
@@ -243,9 +259,7 @@ export function assess(game: Game, draw?: Draw) {
       "federal",
       "loteca",
       "maismilionaria",
-      "timemania",
-      "diadesorte",
-      "duplasena",
+
     ].includes(game.mode)
   )
     return {
@@ -254,6 +268,8 @@ export function assess(game: Game, draw?: Draw) {
       hits: game.numbers.filter((n) => draw.numbers.includes(n)).length,
       detail: "Confira as regras adicionais e os rateios oficiais",
     } as const;
+  if(game.mode==="duplasena"||game.mode==="timemania"||game.mode==="diadesorte")
+    return assessAdditional(game,draw);
   const hits =
     game.mode === "supersete"
       ? game.numbers.filter((n, i) => n === draw.numbers[i]).length
@@ -289,6 +305,40 @@ export function assess(game: Game, draw?: Draw) {
     hits,
     detail: payouts.map((p) => p.count + "× " + p.t + " acertos").join(" · "),
   } as const;
+}
+
+function assessAdditional(game:Game,draw:Draw){
+  const normalize=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+  const hits=game.numbers.filter(n=>draw.numbers.includes(n)).length;
+  const review=()=>({status:"review",prize:null,hits,detail:"Confira as regras adicionais e os rateios oficiais"} as const);
+  const payouts:{count:number;prize:Draw["prizes"][number]|undefined;t:number}[]=[];
+  const mode=modes[game.mode];
+  const tiers=mode.tiers as readonly number[];
+  const tierMatch=(p:Draw["prizes"][number],t:number)=>new RegExp("^"+t+"\\s+(acerto|ponto)","i").test(p.description.trim().replace(/^Faixa\s*\d+\s*[-:]\s*/i,""));
+  function addTiers(match:number,drawIndex?:number){
+    for(const t of tiers){
+      const count=game.mode==="timemania"?Number(match===t):choose(match,t)*choose(game.numbers.length-match,mode.base-t);
+      if(!count)continue;
+      const prize=draw.prizes.find(p=>tierMatch(p,t)&&(drawIndex===undefined||new RegExp("\\b"+drawIndex+"\\s*[º°ªo]?\\s*sorteio","i").test(p.description)));
+      payouts.push({count,prize,t});
+    }
+  }
+  if(game.mode==="duplasena"){
+    if(draw.second.length!==6||new Set(draw.second).size!==6||draw.second.some(n=>n<1||n>50))return review();
+    addTiers(hits,1);addTiers(game.numbers.filter(n=>draw.second.includes(n)).length,2);
+  }else{
+    addTiers(hits);
+    const extra=normalize(game.extra),result=normalize(draw.extra);
+    const months=["janeiro","fevereiro","marco","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+    if(!extra||!result||(game.mode==="diadesorte"&&(!months.includes(extra)||!months.includes(result))))return review();
+    if(extra===result){
+      const prize=draw.prizes.find(p=>normalize(p.description).includes(game.mode==="diadesorte"?"mes da sorte":"time do coracao"));
+      payouts.push({count:game.mode==="diadesorte"?choose(game.numbers.length,7):1,prize,t:0});
+    }else if(game.mode==="timemania")return review(); // Free-text team names may differ from the official name.
+  }
+  if(!payouts.length)return {status:"lost",prize:0,hits,detail:"Sem premiação"} as const;
+  const unknown=payouts.some(p=>!p.prize||p.prize.winners===0||p.prize.amount<=0);
+  return {status:"won",prize:unknown?null:payouts.reduce((n,p)=>n+(p.prize?.amount??0)*p.count,0),hits,detail:"Conferência de faixas adicionais"} as const;
 }
 
 /** Render assessment details in the active language without changing cached domain data. */

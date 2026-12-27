@@ -1,3 +1,4 @@
+import { viradaEdition, nextVirada, viradaResultCandidates } from "./megaVirada";
 import { displayLocale, translate } from "../i18n/format";
 import type { Draw, Mode } from "./lotteries";
 
@@ -60,10 +61,13 @@ export function historicalNumbers(
   }).filter((n) => n > 0);
 }
 
-export function upcomingForMode(_mode: Mode, draw?: Draw): ContestSelection | undefined {
+export function upcomingForMode(mode: Mode, draw?: Draw): ContestSelection | undefined {
+  if(mode==="megadavirada"){const next=nextVirada(draw?.contest);return next?{contest:next.contest,date:next.date,status:"scheduled"}:undefined;}
   return scheduledContest(draw);
 }
-export function contestHistory(_mode: Mode, latest: Draw | undefined, page: number, size = 5): number[] {
+export function contestHistory(mode: Mode, latest: Draw | undefined, page: number, size = 5): number[] {
+  if(mode==="megadavirada")return viradaResultCandidates().slice((page-1)*size,page*size).map(e=>e.contest);
   return latest ? historicalNumbers(latest.contest, page, size, latest.previousContest) : [];
 }
-export const knownContestDate = (_mode: Mode, _contest: number): string | undefined => undefined;
+export const knownContestDate = (mode: Mode, contest: number): string | undefined =>
+  mode === "megasena" || mode === "megadavirada" ? viradaEdition(contest)?.date : undefined;

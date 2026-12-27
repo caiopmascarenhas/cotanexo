@@ -49,5 +49,7 @@
   "byShares": "Proporcional às cotas",
   "customCosts": "Valores diferentes por participante",
   "participantCost": "Valor contribuído",
-  "contributionTotal": "Contribuições: {{entered}} de {{total}}. Os valores devem somar o custo dos jogos."
+  "contributionTotal": "Contribuições: {{entered}} de {{total}}. Os valores devem somar o custo dos jogos.",
+  "fileDuplicates": "{{count}} arquivo(s) já registrado(s) foram ignorados.",
+  "allowReimport": "Permitir reimportar arquivos já registrados"
 }

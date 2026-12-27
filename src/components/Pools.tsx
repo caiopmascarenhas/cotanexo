@@ -32,6 +32,8 @@ import { Balls, ModeTag, Modal, Pagination } from "./Shared";
 import { LoadingHint, Skeleton } from "./Skeleton/Skeleton";
 import PoolForm from "./PoolForm";
 import PoolLinks from "./PoolLinks";
+import PoolLedger from "./PoolLedger";
+import {syncResults} from "../app/syncResults";
 
 type Props = {
   onRegister: (poolId: string) => void;
@@ -84,28 +86,7 @@ export default function Pools({ onRegister, onEditGame, onReviewGame }: Props) {
     if (!stats) return;
     setRefreshing(true);
     setMessage([]);
-    let updated = 0,
-      unavailable = 0;
-    const seen = new Set<string>();
-    for (const g of stats.linked) {
-      const k = key(g.mode, g.contest);
-      if (seen.has(k)) continue;
-      seen.add(k);
-      const req = dispatch(
-        lotteryApi.endpoints.getDraw.initiate(
-          { mode: g.mode, contest: g.contest },
-          { subscribe: false, forceRefetch: true },
-        ),
-      );
-      try {
-        await req.unwrap();
-        updated++;
-      } catch {
-        unavailable++;
-      } finally {
-        req.unsubscribe();
-      }
-    }
+    const {updated,errors:unavailable}=await syncResults({manual:true,poolId:pool?.id});
     setRefreshing(false);
     setMessage([
       {key:"{{count}} concurso(s) atualizado(s).",count:updated},
@@ -462,6 +443,7 @@ export default function Pools({ onRegister, onEditGame, onReviewGame }: Props) {
               {t("O cálculo usa centavos, distribui resíduos de arredondamento e considera o prêmio integral dos jogos vinculados. Confirme o valor indicado no comprovante oficial antes de efetuar qualquer pagamento.")}
             </small>
           </div>
+          <PoolLedger pool={pool} games={games} draws={v.draws}/>
           <div className="section pool-games">
             <div className="spread">
               <div>
@@ -511,7 +493,7 @@ export default function Pools({ onRegister, onEditGame, onReviewGame }: Props) {
                 .map(({ game: g, result: a }) => (
                   <article className="game-card" key={g.id}>
                     <div className="spread">
-                      <ModeTag mode={g.mode} />
+                      <ModeTag mode={g.mode} contest={g.contest} />
                       {refreshing && a.status === "pending" && !v.draws[key(g.mode, g.contest)]
                         ? <Skeleton width={92} height={23} />
                         : <span className={"status " + a.status}>{t(resultLabels[a.status])}</span>}

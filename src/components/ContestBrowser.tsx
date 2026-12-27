@@ -23,13 +23,15 @@ import {
 } from "../domain/contests";
 import { ContestSkeleton, Skeleton } from "./Skeleton/Skeleton";
 import { Balls } from "./Shared";
-import { viradaEdition } from "../domain/megaVirada";
+import { viradaEdition, viradaResultCandidates, isViradaContest } from "../domain/megaVirada";
 
 export function useLatestContest(mode: Mode) {
-  const query = useGetDrawQuery({ mode }, { refetchOnMountOrArgChange: 120 });
+  const special=mode==="megadavirada";
+  const target=special?viradaResultCandidates()[0]?.contest:undefined;
+  const query = useGetDrawQuery({ mode, contest:target }, { refetchOnMountOrArgChange: 120,skip:special&&!target });
   const cached = useAppSelector((s) =>
     Object.values(s.vault.draws)
-      .filter((d) => d.mode === mode && d.source !== "manual")
+      .filter((d) => (special?d.mode==="megasena"&&isViradaContest(d.contest):d.mode===mode) && d.source !== "manual")
       .reduce<Draw | undefined>(
         (latest, d) => (!latest || d.contest > latest.contest ? d : latest),
         undefined,
@@ -133,7 +135,9 @@ export default function ContestBrowser({
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState("");
   async function searchMonth() {
-    if (!latest || !month) return;
+    if (!month) return;
+    if(mode==="megadavirada"){setFound(viradaResultCandidates().filter(e=>e.date.startsWith(month)).map(e=>e.contest));setPage(1);setSearchError("");return;}
+    if(!latest)return;
     setSearching(true); setFound(null); setSearchError("");
     const matches: number[] = [];
     try {
@@ -203,7 +207,7 @@ export default function ContestBrowser({
       </small>
       <div className="form">
         <label>{t("month")}<DateField type="month" value={month} disabled={searching} onChange={e=>setMonth(e.target.value)}/></label>
-        <button type="button" className="secondary" disabled={!month||!latest||searching} onClick={()=>void searchMonth()}>{t("search")}</button>
+        <button type="button" className="secondary" disabled={!month||(!latest&&mode!=="megadavirada")||searching} onClick={()=>void searchMonth()}>{t("search")}</button>
         <button type="button" className="text-btn" disabled={searching} onClick={()=>{setFound(null);setMonth("");setPage(1);setSearchError("");}}>{t("clear")}</button>
         {searching && <ContestSkeleton compact/>}
         {searchError && <p role="alert" className="error">{t(searchError)}</p>}

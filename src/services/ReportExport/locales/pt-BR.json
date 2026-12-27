@@ -35,5 +35,9 @@
   "unpaid": "Pendente",
   "unassignedShares": "Não atribuídas",
   "unassigned": "Não atribuído",
-  "disclaimer": "Valores conhecidos; confirme os resultados oficiais."
+  "disclaimer": "Valores conhecidos; confirme os resultados oficiais.",
+  "date": "Data",
+  "kind": "Tipo",
+  "ledger": "Movimentações",
+  "payout": "Prêmio repassado"
 }

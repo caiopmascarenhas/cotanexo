@@ -35,5 +35,9 @@
   "unpaid": "Pending",
   "unassignedShares": "Unassigned shares",
   "unassigned": "Unassigned",
-  "disclaimer": "Known amounts; verify official results."
+  "disclaimer": "Known amounts; verify official results.",
+  "date": "Date",
+  "kind": "Type",
+  "ledger": "Transactions",
+  "payout": "Prize distributed"
 }

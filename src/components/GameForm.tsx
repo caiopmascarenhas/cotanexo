@@ -14,6 +14,11 @@ import {
 import { Modal } from "./Shared";
 import GameEditor from "./GameEditor";
 import ExcelImport from "./ExcelImport";
+import QRImport from "./QRImport";
+import { parseReceipt } from "../services/receipt";
+import { archiveFile,fileFingerprint } from "../services/localVault";
+import { useAppSelector } from "../app/hooks";
+import { gameSelectors } from "../features/vault";
 import "./receiptBatch.css";
 
 export default function GameForm({ existing, initialPoolId, close }: {
@@ -22,6 +27,11 @@ export default function GameForm({ existing, initialPoolId, close }: {
   close: () => void;
 }) {
   const {t}=useTranslation("screens.games.importReceipt");
+  const games=useAppSelector(s=>gameSelectors.selectAll(s.vault));
+  const [textOpen,setTextOpen]=useState(false),[rawText,setRawText]=useState(""),[qrOpen,setQrOpen]=useState(false);
+  const [duplicateFiles,setDuplicateFiles]=useState(0);
+  const [allowReimport,setAllowReimport]=useState(false);
+  const fileMap=useRef(new Map<string,File>());
   const [excel, setExcel] = useState(false);
   const [items, setItems] = useState<ReceiptReview[]>([]);
   const [completed, setCompleted] = useState<Record<string, ReviewStatus>>({});
@@ -49,7 +59,10 @@ export default function GameForm({ existing, initialPoolId, close }: {
     setError(null);
     setProgress(t("preparing",{count:files.length}));
     try {
-      const reviewed = await readReceiptBatch(files, active?.parsed.mode ?? preferredMode.current, setProgress, undefined, controller.signal);
+      const unique:File[]=[];const seen=new Set([...(allowReimport?[]:games.flatMap(g=>g.sourceFingerprint?[g.sourceFingerprint]:[])),...fileMap.current.keys()]);let duplicates=0;
+      for(const file of files){if(file.size>15*1024*1024){unique.push(file);continue;}const fp=await fileFingerprint(file);if(seen.has(fp)){duplicates++;continue;}seen.add(fp);fileMap.current.set(fp,file);unique.push(file);}
+      setDuplicateFiles(duplicates);
+      const reviewed = await readReceiptBatch(unique, active?.parsed.mode ?? preferredMode.current, setProgress, undefined, controller.signal);
       if (!controller.signal.aborted) setItems(current => [...current, ...reviewed]);
     } catch (err) {
       if (!controller.signal.aborted) setError(messageFromError(err,{key:"error",ns:"screens.games.importReceipt"}));
@@ -59,8 +72,15 @@ export default function GameForm({ existing, initialPoolId, close }: {
     }
   }
 
+  function importText(text:string){
+    const parsed=parseReceipt(text,preferredMode.current);
+    if(parsed.ambiguous){setError({key:"O arquivo reúne concursos diferentes. Separe os comprovantes por concurso."});return;}
+    if(!parsed.rows.length){setError({key:"textNotRecognized",ns:"screens.games.importReceipt"});setRawText(text);setTextOpen(true);return;}
+    setError(null);setTextOpen(false);setItems(old=>[...old,{id:crypto.randomUUID(),name:t("textImport"),source:"manual",status:"ready",raw:text,parsed}]);
+  }
   const finish = (status: ReviewStatus) => {
     if (!active) return;
+    if(status==="saved"&&active.fingerprint){const file=fileMap.current.get(active.fingerprint);if(file)void archiveFile(file,active.fingerprint).catch(()=>{});}
     const next = { ...completed, [active.id]: status };
     setCompleted(next);
     if (items.length === 1 && status === "saved") close();
@@ -93,6 +113,11 @@ export default function GameForm({ existing, initialPoolId, close }: {
             </label>
           </div>
           <button type="button" className="secondary wide" disabled={busy || pending > 0} onClick={() => setExcel(true)}>{t("excel")}</button>
+          <div className="form-grid"><button className="secondary" disabled={busy||pending>0} onClick={()=>setTextOpen(v=>!v)}>{t("textImport")}</button><button className="secondary" disabled={busy||pending>0} onClick={()=>setQrOpen(true)}>{t("qrImport")}</button></div>
+          {textOpen&&<div className="form"><label>{t("pasteText")}<textarea rows={5} maxLength={100000} value={rawText} onChange={e=>setRawText(e.target.value)}/></label><button className="primary" disabled={!rawText.trim()} onClick={()=>importText(rawText)}>{t("recognizeText")}</button></div>}
+          <label className="check-row"><input type="checkbox" checked={allowReimport} onChange={e=>setAllowReimport(e.target.checked)}/>{t("allowReimport")}</label>
+          {duplicateFiles>0&&<p className="notice warning">{t("duplicateFiles",{count:duplicateFiles})}</p>}
+          {qrOpen&&<QRImport close={()=>setQrOpen(false)} onRead={text=>{setQrOpen(false);importText(text);}}/>}
           {progress && <div className="notice receipt-progress" role="status"><ScanLine size={20} /><span>{progress}</span></div>}
           {error && <p role="alert" className="error">{formatMessage(error)}</p>}
           {items.length > 0 && (

@@ -1,7 +1,7 @@
 import {useTranslation} from "react-i18next";
 import "./Shared/Shared.i18n";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { modes, num, type Mode } from "../domain/lotteries";
+import { modes, num, displayMode, type Mode } from "../domain/lotteries";
 export function Balls({
   numbers,
   mode,
@@ -21,7 +21,8 @@ export function Balls({
     </div>
   );
 }
-export function ModeTag({ mode }: { mode: Mode }) {
+export function ModeTag({ mode,contest }: { mode: Mode; contest?: number }) {
+  mode=contest?displayMode(mode,contest):mode;
   return (
     <span className="mode-tag" style={{ color: modes[mode].color }}>
       <span style={{ background: modes[mode].color }} />

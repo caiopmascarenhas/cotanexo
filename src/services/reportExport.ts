@@ -1,14 +1,14 @@
 import i18n from "../i18n";
 import "./ReportExport/ReportExport.i18n";
 const t = (key:string) => i18n.t(key,{ns:"services.reportExport"});
-import { assess, key, modes, num, type Game, type Draw } from "../domain/lotteries";
+import { assess, key, modes, num, displayMode, type Game, type Draw } from "../domain/lotteries";
 import { summarizePool, type Pool } from "../domain/pools";
 type Cell = string | number;
 export type Report = { name: string; rows: Cell[][] };
 export function gameReport(games: Game[], draws: Record<string,Draw>, pools: Pool[]): Report {
   return {name:t("games"),rows:[[t("mode"),t("contest"),t("numbers"),t("purchase"),t("draw"),t("value"),t("status"),t("hits"),t("prize"),t("pool"),t("note")], ...games.map(g => {
     const d=draws[key(g.mode,g.contest)], a=assess(g,d);
-    return [modes[g.mode].name,g.contest,g.numbers.map(n=>num(n,g.mode)).join(" "),g.date,d?.date||g.drawDate||"",g.cost,t(a.status),a.hits??"",a.prize??t("confirm"),pools.find(p=>p.id===g.poolId)?.name??"",g.note];
+    return [modes[displayMode(g.mode,g.contest)].name,g.contest,g.numbers.map(n=>num(n,g.mode)).join(" "),g.date,d?.date||g.drawDate||"",g.cost,t(a.status),a.hits??"",a.prize??t("confirm"),pools.find(p=>p.id===g.poolId)?.name??"",g.note];
   })]};
 }
 export function poolReports(pools: Pool[], games: Game[], draws: Record<string,Draw>): Report[] {
@@ -17,10 +17,11 @@ export function poolReports(pools: Pool[], games: Game[], draws: Record<string,D
   for(const p of pools){
     const s=summarizePool(p,games,draws);
     summary.rows.push([p.name,p.totalShares,s.assigned,s.linked.length,s.totalCost/100,s.totalCost/100/p.totalShares,s.knownPrize/100,s.open,s.completed?t("checked"):t("partial")]);
-    for(const m of p.participants) members.rows.push([p.name,m.name,m.shares,(s.contribution.byParticipant[m.id]??0)/100,m.contributionPaid?t("received"):t("unpaid"),(s.payout.byParticipant[m.id]??0)/100]);
+    for(const m of s.historicalParticipants) members.rows.push([p.name,m.name,m.shares,(s.contribution.byParticipant[m.id]??0)/100,m.contributionPaid?t("received"):t("unpaid"),(s.payout.byParticipant[m.id]??0)/100]);
     if(s.unassignedShares) members.rows.push([p.name,t("unassignedShares"),s.unassignedShares,s.contribution.unassigned/100,t("unassigned"),s.payout.unassigned/100]);
   }
-  return [summary,members,gameReport(games.filter(g=>pools.some(p=>p.id===g.poolId)),draws,pools)];
+  const ledger:Report={name:t("ledger"),rows:[[t("pool"),t("member"),t("contest"),t("date"),t("kind"),t("value"),t("note")],...pools.flatMap(p=>(p.transactions??[]).map(e=>[p.name,e.participantName,e.contestKey??"",e.date,t(e.kind==="payout"?"payout":"contribution"),e.amountCents/100,e.note]))]};
+  return [summary,members,ledger,gameReport(games.filter(g=>pools.some(p=>p.id===g.poolId)),draws,pools)];
 }
 export async function exportReports(reports: Report[], format: "xlsx"|"pdf", filename: string) {
   if(format==="xlsx"){

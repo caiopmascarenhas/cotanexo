@@ -55,12 +55,20 @@ export const vault = createSlice({
     deleteGame: adapter.removeOne,
     deleteGames: adapter.removeMany,
     savePool: (s, a: PayloadAction<Pool>) => {
+      const old=s.pools.entities[a.payload.id];
+      if(old&&old.participants.length){
+        const shape=(p:Pool)=>JSON.stringify([p.totalShares,p.contributionMode,p.participants.map(m=>[m.id,m.shares,m.contributionWeight])]);
+        if(shape(old)!==shape(a.payload)){
+          for(const g of Object.values(s.entities))if(g.poolId===old.id&&!g.poolAllocation)
+            g.poolAllocation={totalShares:old.totalShares,participants:old.participants.map(p=>({...p})),contributionMode:old.contributionMode};
+        }
+      }
       poolAdapter.upsertOne(s.pools, a.payload);
     },
     deletePool: (s, a: PayloadAction<string>) => {
       poolAdapter.removeOne(s.pools, a.payload);
       for (const g of Object.values(s.entities))
-        if (g.poolId === a.payload) delete g.poolId;
+        if (g.poolId === a.payload) {delete g.poolId;delete g.poolAllocation;}
     },
     linkPoolGames: (
       s,
@@ -69,8 +77,7 @@ export const vault = createSlice({
       if (!s.pools.entities[a.payload.poolId]) return;
       const selected = new Set(a.payload.gameIds);
       for (const g of Object.values(s.entities)) {
-        if (g.poolId === a.payload.poolId && !selected.has(g.id))
-          delete g.poolId;
+        if (g.poolId === a.payload.poolId && !selected.has(g.id)){delete g.poolId;delete g.poolAllocation;}
         else if (
           selected.has(g.id) &&
           (!g.poolId || g.poolId === a.payload.poolId)
@@ -80,6 +87,11 @@ export const vault = createSlice({
     },
     saveDraw: (s, a: PayloadAction<Draw>) => {
       s.draws[key(a.payload.mode, a.payload.contest)] = a.payload;
+    },
+    hydrateSnapshot: (s, a: PayloadAction<Snapshot>) => {
+      poolAdapter.setAll(s.pools,a.payload.pools);
+      adapter.setAll(s,a.payload.games);
+      s.draws=Object.fromEntries(a.payload.draws.map(d=>[key(d.mode,d.contest),d]));
     },
     importSnapshot: (s, a: PayloadAction<Snapshot>) => {
       poolAdapter.upsertMany(s.pools, a.payload.pools);
@@ -103,6 +115,7 @@ export const {
   deleteGames,
   saveDraw,
   importSnapshot,
+  hydrateSnapshot,
   storageFailed,
   savePool,
   deletePool,

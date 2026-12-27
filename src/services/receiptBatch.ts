@@ -1,6 +1,7 @@
 import { LocalizedError, messageFromError, type LocalizedMessage } from "../i18n/messages";
 import { translate } from "../i18n/format";
 import type { Mode, Game } from "../domain/lotteries";
+import { fileFingerprint } from "./localVault";
 import { parseReceipt, readReceipt } from "./receipt";
 
 export const MAX_RECEIPTS_PER_SELECTION = 20;
@@ -8,7 +9,8 @@ type ParsedReceipt = ReturnType<typeof parseReceipt>;
 type ReceiptBase = {
   id: string;
   name: string;
-  source: Exclude<Game["source"], "manual">;
+  source: Game["source"];
+  fingerprint?: string;
 };
 export type ReadyReceipt = ReceiptBase & {
   status: "ready";
@@ -45,7 +47,7 @@ export async function readReceiptBatch(
       const parsed = parseReceipt(raw, preferred);
       if (parsed.ambiguous)
         throw new LocalizedError({key:"O arquivo reúne concursos diferentes. Separe os comprovantes por concurso."});
-      results.push({ ...base, status: "ready", raw, parsed });
+      results.push({ ...base, status: "ready", raw, parsed, fingerprint: await fileFingerprint(file) });
     } catch (error) {
       if (signal?.aborted) break;
       results.push({ ...base, status: "error", message: messageFromError(error,{key:"Não foi possível ler este arquivo."}) });

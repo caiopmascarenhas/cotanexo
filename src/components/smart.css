@@ -1,0 +1,11 @@
+.smart-insights h2 {display:flex;align-items:center;gap:8px}
+.insight-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.insight-action{display:flex;align-items:center;justify-content:flex-start;text-align:left;padding:16px;color:inherit;min-width:0;gap:12px}
+.insight-action span{display:grid;min-width:0}.insight-action b{font-size:24px}.insight-action small{font-weight:400;color:var(--muted)}
+.spending-chart{padding:20px;display:grid;gap:14px}.spending-chart span{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px}.insight-track{height:9px;background:var(--line);border-radius:10px;overflow:hidden}.insight-track i{display:block;height:100%;background:#6b9880;border-radius:10px}.insight-track i.earned{background:#c29c48}
+.archive-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0;border-top:1px solid var(--line);padding-top:10px}.archive-row span{flex:1;min-width:100px;overflow-wrap:anywhere}.archive-row small{display:block;color:var(--muted)}
+@media(max-width:500px){.insight-grid{grid-template-columns:1fr}.smart-insights>.spread{flex-wrap:wrap}}
+.ledger-member{border-top:1px solid var(--line);padding:14px 0;display:grid;gap:12px}
+.ledger-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.ledger-grid span{display:grid;gap:4px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}.ledger-grid strong{font-size:14px;color:inherit}
+.ledger-entry{padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+@media(max-width:750px){.ledger-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -26,5 +26,7 @@
   "customCosts": "Custom amounts",
   "customHint": "Reference amounts set contribution proportions. If game costs change, the split is recalculated.",
   "weight": "Reference amount (R$)",
-  "customError": "Assign all shares and at least one positive contribution to use custom amounts."
+  "customError": "Assign all shares and at least one positive contribution to use custom amounts.",
+  "agreement": "Pool agreement",
+  "historyHint": "Share changes preserve allocations for previous receipts."
 }

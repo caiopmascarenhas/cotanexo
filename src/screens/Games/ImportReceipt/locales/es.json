@@ -32,5 +32,12 @@
   "skippedCount": "{{count}} omitidos",
   "contest": "Sorteo {{number}}",
   "gameCount": "{{count}} juego(s) identificado(s)",
-  "savedCount": "{{count}} comprobante(s) guardado(s)."
+  "savedCount": "{{count}} comprobante(s) guardado(s).",
+  "duplicateFiles": "Se omitieron {{count}} archivo(s) ya registrados.",
+  "pasteText": "Pega el texto del comprobante",
+  "qrImport": "Leer código QR",
+  "recognizeText": "Identificar juegos",
+  "textImport": "Importar texto",
+  "textNotRecognized": "No se pudieron identificar juegos en el texto.",
+  "allowReimport": "Permitir reimportar archivos ya registrados"
 }

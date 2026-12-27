@@ -29,6 +29,7 @@ export default function PoolForm({
   const [name, setName] = useState(pool?.name ?? "");
   const [shares, setShares] = useState(String(pool?.totalShares ?? ""));
   const [contributionMode,setContributionMode] = useState<"equal"|"shares"|"custom">(pool?.contributionMode??"shares");
+  const [agreement,setAgreement]=useState(pool?.agreement??"");
   const [note, setNote] = useState(pool?.note ?? "");
   const [participants, setParticipants] = useState<Participant[]>(
     pool?.participants ?? [],
@@ -51,7 +52,7 @@ export default function PoolForm({
             totalShares: Number(shares),
             contributionMode,
             participants,
-            note,
+            note,agreement,transactions:pool?.transactions,
             createdAt: pool?.createdAt ?? new Date().toISOString(),
           });
           if (contributionMode==="custom" && (!participants.some(p=>(p.contributionWeight??0)>0) || total!==Number(shares))) { setError({key:"customError",ns:"screens.pools.form"}); return; }
@@ -179,6 +180,8 @@ export default function PoolForm({
             placeholder={t("label18")}
           />
         </label>
+        <label>{t("agreement")}<textarea rows={4} maxLength={5000} value={agreement} onChange={e=>setAgreement(e.target.value)}/></label>
+        {pool&&<small>{t("historyHint")}</small>}
         {error && (
           <p role="alert" className="error">
             {formatMessage(error)}

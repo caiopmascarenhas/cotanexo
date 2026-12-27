@@ -32,5 +32,12 @@
   "skippedCount": "{{count}} skipped",
   "contest": "Draw {{number}}",
   "gameCount": "{{count}} game(s) identified",
-  "savedCount": "{{count}} receipt(s) saved."
+  "savedCount": "{{count}} receipt(s) saved.",
+  "duplicateFiles": "{{count}} previously recorded file(s) were skipped.",
+  "pasteText": "Paste receipt text",
+  "qrImport": "Read QR code",
+  "recognizeText": "Recognize games",
+  "textImport": "Import text",
+  "textNotRecognized": "No games could be recognized in the text.",
+  "allowReimport": "Allow reimporting previously recorded files"
 }

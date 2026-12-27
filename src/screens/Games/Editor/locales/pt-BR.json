@@ -29,5 +29,7 @@
   "recognized": "{{count}} jogo(s) identificado(s).",
   "missing": " A tabela contém {{count}} linhas; revise os jogos que faltam.",
   "verify": " Confira as dezenas e o valor antes de salvar.",
-  "poolHint": "Vincule apenas jogos do mesmo comprovante coletivo. Informe o valor integral do jogo."
+  "poolHint": "Vincule apenas jogos do mesmo comprovante coletivo. Informe o valor integral do jogo.",
+  "saveDuplicate": "Salvar mesmo assim",
+  "duplicateCheck": "Já existem jogos com as mesmas dezenas neste concurso. Verifique antes de salvar."
 }

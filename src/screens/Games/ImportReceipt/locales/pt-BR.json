@@ -32,5 +32,12 @@
   "skippedCount": "{{count}} ignorado(s)",
   "contest": "Concurso {{number}}",
   "gameCount": "{{count}} jogo(s) identificado(s)",
-  "savedCount": "{{count}} comprovante(s) salvo(s)."
+  "savedCount": "{{count}} comprovante(s) salvo(s).",
+  "duplicateFiles": "{{count}} arquivo(s) já registrado(s) foram ignorados.",
+  "pasteText": "Cole o texto do comprovante",
+  "qrImport": "Ler QR Code",
+  "recognizeText": "Identificar jogos",
+  "textImport": "Importar texto",
+  "textNotRecognized": "Não foi possível identificar os jogos no texto.",
+  "allowReimport": "Permitir reimportar arquivos já registrados"
 }

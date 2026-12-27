@@ -3,6 +3,7 @@ import { translate } from "../i18n/format";
 import { contestMode, modeKeys, modes, type Mode } from "../domain/lotteries";
 import type { PSM } from "tesseract.js";
 import workerPath from "tesseract.js/dist/worker.min.js?url";
+import { decodeQR } from "./qr";
 import { fromImage, fromPdfPixels, recognizeRaster } from "./receiptRaster";
 
 export async function readReceipt(
@@ -72,7 +73,12 @@ export async function readReceipt(
     }
     if(!file.type.startsWith("image/")) throw new LocalizedError({key:"Selecione uma imagem ou PDF."});
     const bitmap=await createImageBitmap(file);
-    try { return await recognizeRaster(fromImage(bitmap),ocr); }
+    try {
+      const qr=await decodeQR(bitmap).catch(()=>undefined);
+      const qrText=qr && /concurso/i.test(qr) && /[\r\n]/.test(qr) ? qr : "";
+      const ocrText=await recognizeRaster(fromImage(bitmap),ocr);
+      return qrText && parseReceipt(qrText,"megasena").rows.length > 0 && !parseReceipt(ocrText,"megasena").rows.length ? qrText : ocrText;
+    }
     finally {bitmap.close();}
   } finally {await worker?.terminate();}
 }
@@ -114,11 +120,13 @@ export function parseReceipt(text: string, preferred: Mode) {
   }
   const contest=contests[0]??"";
   const mode=contestMode(detectedMode,Number(contest));
-  const purchaseDate=text.match(/Data da Compra:\s*(\d{2})[/-](\d{2})[/-](\d{4})/i);
-  const total=text.match(/Total da Compra:\s*R\$\s*([\d.]+),(\d{2})/i);
+  const purchaseDate=text.match(/(?:Data da Compra|Compra|Data da compra)\s*:?\s*(\d{2})[/-](\d{2})[/-](\d{4})/i);
+  const total=text.match(/(?:Total da Compra|Valor total|Total)\s*:?\s*R\$\s*([\d.]+),(\d{2})/i);
   const cents=total?Number(total[1].replace(/\./g,""))*100+Number(total[2]):0;
-  const unitCost=expected && rows.length===expected && cents>0 && cents%expected===0 &&
-    rows.every(row=>row.split(" ").length===rows[0].split(" ").length)?String(cents/expected/100):undefined;
+  const count=expected||rows.length;
+  const explicitUnit=text.match(/(?:valor por jogo|valor unit[aá]rio)\s*:?\s*R?\$?\s*([\d.]+),(\d{2})/i);
+  const unitCost=explicitUnit ? String(Number(explicitUnit[1].replace(/\./g,""))+Number(explicitUnit[2])/100) : count && rows.length===count && cents>0 && cents%count===0 &&
+    rows.every(row=>row.split(" ").length===rows[0].split(" ").length)?String(cents/count/100):undefined;
   return {mode,contest,rows,...(new Set(contests).size>1?{ambiguous:true}:{}),
     ...(expected?{expectedRows:expected}:{}),
     ...(purchaseDate?{purchaseDate:purchaseDate[3]+"-"+purchaseDate[2]+"-"+purchaseDate[1]}:{}),

@@ -18,6 +18,8 @@ export const poolSchema = z
     contributionMode: z.enum(["shares","equal","custom"]).optional(),
     participants: z.array(participantSchema).max(500),
     note: z.string().max(1000),
+    agreement: z.string().max(5000).optional(),
+    transactions:z.array(z.object({id:z.string(),participantId:z.string(),participantName:z.string(),contestKey:z.string().max(100).optional(),kind:z.enum(["contribution","payout"]),amountCents:z.number().int().positive().max(Number.MAX_SAFE_INTEGER),date:z.string(),note:z.string().max(500)})).max(10000).optional(),
     createdAt: z.string(),
   })
   .superRefine((pool, ctx) => {
@@ -119,22 +121,35 @@ export function summarizePool(
   ).length;
   const completed = linked.length > 0 && open === 0;
   const assigned = pool.participants.reduce((s, p) => s + p.shares, 0);
-  const weights = pool.participants.map(p=>({...p,shares:p.contributionWeight??0})).filter(p=>p.shares>0);
-  const weightTotal = weights.reduce((s,p)=>s+p.shares,0);
-  return {
-    linked,
-    assessments,
-    totalCost,
-    knownPrize,
-    open,
-    completed,
-    assigned,
-    unassignedShares: pool.totalShares - assigned,
-    payout: allocateCents(knownPrize, pool.totalShares, pool.participants),
-    contribution: pool.contributionMode === "custom" && assigned === pool.totalShares && weightTotal > 0
-      ? allocateCents(totalCost, weightTotal, weights)
-      : pool.contributionMode === "equal" && pool.participants.length && assigned === pool.totalShares
-      ? allocateCents(totalCost, pool.participants.length, pool.participants.map(p => ({...p, shares:1})))
-      : allocateCents(totalCost, pool.totalShares, pool.participants),
+  const groups=new Map<string,{allocation:NonNullable<Game["poolAllocation"]>;cost:number;prize:number}>();
+  for(const {game,result} of assessments){
+    const allocation=game.poolAllocation??{totalShares:pool.totalShares,participants:pool.participants,contributionMode:pool.contributionMode};
+    // The same roster can be shared by several games; allocate in cents once per roster.
+    const id=JSON.stringify(allocation);
+    const group=groups.get(id)??{allocation,cost:0,prize:0};
+    group.cost+=cents(game.cost);
+    if(result.status==="won"&&result.prize!==null)group.prize+=cents(result.prize);
+    groups.set(id,group);
+  }
+  const contribution={byParticipant:{} as Record<string,number>,unassigned:0};
+  const payout={byParticipant:{} as Record<string,number>,unassigned:0};
+  const merge=(target:typeof contribution,next:typeof contribution)=>{
+    for(const [id,value] of Object.entries(next.byParticipant))target.byParticipant[id]=(target.byParticipant[id]??0)+value;
+    target.unassigned+=next.unassigned;
   };
+  const historical=new Map(pool.participants.map(p=>[p.id,p]));
+  for(const {allocation,cost,prize} of groups.values()){
+    const p=allocation.participants,s=allocation.totalShares;
+    p.forEach(m=>{if(!historical.has(m.id))historical.set(m.id,m);});
+    const allAssigned=p.reduce((sum,m)=>sum+m.shares,0)===s;
+    const weights=p.map(m=>({...m,shares:m.contributionWeight??0})).filter(m=>m.shares>0);
+    const weightTotal=weights.reduce((sum,m)=>sum+m.shares,0);
+    merge(payout,allocateCents(prize,s,p));
+    merge(contribution,allocation.contributionMode==="custom"&&allAssigned&&weightTotal>0
+      ?allocateCents(cost,weightTotal,weights)
+      :allocation.contributionMode==="equal"&&allAssigned&&p.length
+      ?allocateCents(cost,p.length,p.map(m=>({...m,shares:1})))
+      :allocateCents(cost,s,p));
+  }
+  return {linked,assessments,totalCost,knownPrize,open,completed,assigned,unassignedShares:pool.totalShares-assigned,payout,contribution,historicalParticipants:[...historical.values()]};
 }

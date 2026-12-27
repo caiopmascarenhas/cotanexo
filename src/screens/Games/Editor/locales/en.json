@@ -29,5 +29,7 @@
   "recognized": "{{count}} game(s) identified.",
   "missing": " The table contains {{count}} rows; review missing games.",
   "verify": " Check numbers and amount before saving.",
-  "poolHint": "Link only games from the same collective receipt. Enter the full game amount."
+  "poolHint": "Link only games from the same collective receipt. Enter the full game amount.",
+  "saveDuplicate": "Save anyway",
+  "duplicateCheck": "Games with the same numbers already exist for this draw. Verify before saving."
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { formatMessage, messageFromError, type LocalizedMessage } from "../i18n/messages";
 import "../screens/Games/ImportExcel/ImportExcel.i18n";
@@ -6,10 +6,12 @@ import { formatDate, toDateInput } from "../domain/contests";
 import { viradaEdition, viradaEditions } from "../domain/megaVirada";
 import { Select, DateField } from "./Pickers";
 import { useAppDispatch, useAppSelector } from "../app/hooks";
-import { poolSelectors, importSnapshot } from "../features/vault";
+import { poolSelectors, importSnapshot, gameSelectors } from "../features/vault";
 import { modes, modeKeys, money, key, type Mode } from "../domain/lotteries";
 import { poolSchema, type Participant } from "../domain/pools";
 import { downloadTemplate, readExcel, completeExcelRow, parseAmount, type ExcelRow, type ExcelDraft } from "../services/excelImport";
+import { gameSignature } from "../domain/importIdentity";
+import { archiveFile,fileFingerprint } from "../services/localVault";
 import { Balls, Modal, Pagination } from "./Shared";
 import { ResultSkeleton } from "./Skeleton/Skeleton";
 import ContestBrowser, { useLatestContest } from "./ContestBrowser";
@@ -42,6 +44,10 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
   const {t}=useTranslation("screens.games.importExcel");
   const dispatch=useAppDispatch();
   const pools=useAppSelector(s=>poolSelectors.selectAll(s.vault.pools));
+  const games=useAppSelector(s=>gameSelectors.selectAll(s.vault));
+  const fileMap=useRef(new Map<string,File>());
+  const [fileDuplicates,setFileDuplicates]=useState(0);
+  const [allowReimport,setAllowReimport]=useState(false);
   const [pool,setPool]=useState(initialPoolId??(createPool?NEW_POOL:""));
   const [rows,setRows]=useState<ExcelRow[]>([]);
   const [excluded,setExcluded]=useState<string[]>([]);
@@ -74,8 +80,9 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
   const remaining=value===undefined?undefined:Math.round(value*100)-knownCents;
   const totalError=costType==="total" && value!==undefined && (remaining!<0 || (!missing.length && remaining!==0));
   const defaults: Partial<ExcelDraft>={mode:mode||undefined,contest:contest||undefined,drawDate,date:purchaseDate||undefined};
+  const missingIndices=new Map(missing.map((r,i)=>[r.id,i]));
   const calculated=rows.map(r=>{
-    const index=missing.findIndex(m=>m.id===r.id);
+    const index=missingIndices.get(r.id)??-1;
     const c=costType==="unit"?value: remaining!==undefined && remaining>=0 && index>=0 ? (Math.floor(remaining/missing.length)+(index<remaining%missing.length?1:0))/100:undefined;
     return {...r,game:completeExcelRow(r,{...defaults,cost:c})};
   });
@@ -83,8 +90,9 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
   const invalid=calculated.filter(r=>!r.game&&!excluded.includes(r.id));
   const participants=people.map(p=>({...p,shares:equalShares?1:p.shares,contributionWeight:contributionMode==="custom"?Math.round((parseAmount(contributions[p.id])??0)*100):undefined}));
   const parsedPool=poolSchema.safeParse({id:"preview",name,totalShares:participants.reduce((s,p)=>s+p.shares,0),participants,note:"",createdAt:new Date().toISOString(),contributionMode});
-  const signatures=selected.map(r=>{const g=r.game!;return key(g.mode,g.contest)+":"+[...g.numbers].sort((a,b)=>a-b).join(",");});
-  const duplicateCount=signatures.length-new Set(signatures).size;
+  const signatures=selected.map(r=>gameSignature(r.game!));
+  const currentSignatures=new Set(games.map(gameSignature));
+  const duplicateCount=signatures.length-new Set(signatures).size+new Set(signatures.filter(s=>currentSignatures.has(s))).size;
   const total=selected.reduce((s,r)=>s+Math.round(r.game!.cost*100),0)/100;
   const customTotal=participants.reduce((s,p)=>s+(p.contributionWeight??0),0);
   const customInvalid=contributionMode==="custom"&&(customTotal!==Math.round(total*100)||customTotal<=0||participants.some(p=>parseAmount(contributions[p.id])===undefined));
@@ -96,11 +104,15 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
     <div className="form report-form">
       <p>{t("hint")}</p>
       <button type="button" className="secondary wide" disabled={busy} onClick={()=>void run(downloadTemplate)}>{t("template")}</button>
+      <label className="check-row"><input type="checkbox" checked={allowReimport} onChange={e=>setAllowReimport(e.target.checked)}/>{t("allowReimport")}</label>
       <label className="secondary file-btn">{t("select")}<input type="file" accept=".xlsx,.xls" multiple disabled={busy} onChange={e=>{
         const files=Array.from(e.target.files??[]);e.target.value="";if(!files.length)return;
         if(files.length>20){setError({key:"limit",ns:"screens.games.importExcel"});return;}
         setImportVersion(v=>v+1);
-        void run(async()=>{const batch=await readExcel(files);setRows(batch.rows);setExcluded([]);setPage(1);setEditing(null);setName(batch.name);setPeople(batch.participants.map(newPerson));setContributionMode("equal");setContributions({});setEqualShares(true);setCost("");setCostType("unit");setPurchaseDate("");setManualDate("");
+        void run(async()=>{const seen=new Set(allowReimport?[]:games.flatMap(g=>g.sourceFingerprint?[g.sourceFingerprint]:[]));const unique:File[]=[];fileMap.current.clear();let duplicates=0;
+          for(const file of files){if(file.size>10*1024*1024){unique.push(file);continue;}const fp=await fileFingerprint(file);if(seen.has(fp)){duplicates++;continue;}seen.add(fp);fileMap.current.set(fp,file);unique.push(file);}
+          setFileDuplicates(duplicates);
+          const batch=unique.length?await readExcel(unique):{rows:[],participants:[],name:""};setRows(batch.rows);setExcluded([]);setPage(1);setEditing(null);setName(batch.name);setPeople(batch.participants.map(newPerson));setContributionMode("equal");setContributions({});setEqualShares(true);setCost("");setCostType("unit");setPurchaseDate("");setManualDate("");
           const modesFound=[...new Set(batch.rows.flatMap(r=>(r.draft?.mode??r.suggestedMode)?[r.draft?.mode??r.suggestedMode!]:[]))], contests=[...new Set(batch.rows.flatMap(r=>(r.draft?.contest??r.suggestedContest)?[r.draft?.contest??r.suggestedContest!]:[]))];
           setMode(modesFound.length===1?modesFound[0]:"");setContest(contests.length===1?contests[0]:0);
           setPool(initialPoolId??(createPool||batch.participants.length?NEW_POOL:""));
@@ -109,6 +121,7 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
       }}/></label>
       {busy&&<ResultSkeleton/>}
       {error&&<p className="error" role="alert">{formatMessage(error)}</p>}
+      {fileDuplicates>0&&<p className="notice warning">{t("fileDuplicates",{count:fileDuplicates})}</p>}
       {!!rows.length&&<>
         <section className="game-card form">
           <h3>{t("completeData")}</h3><small>{t("defaultsHint")}</small>
@@ -163,7 +176,8 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
         <button className="primary wide" disabled={busy||!selected.length||!!invalid.length||totalError||(pool===NEW_POOL&&(!parsedPool.success||customInvalid))} onClick={()=>{
           const fresh=pool===NEW_POOL&&parsedPool.success?{...parsedPool.data,id:crypto.randomUUID()}:undefined;
           const poolId=fresh?.id||(pool&&pool!==NEW_POOL?pool:undefined);
-          dispatch(importSnapshot({version:1,pools:fresh?[fresh]:[],draws:[],games:selected.map(r=>({...r.game!,poolId}))}));close();
+          dispatch(importSnapshot({version:1,pools:fresh?[fresh]:[],draws:[],games:selected.map(r=>({...r.game!,poolId}))}));
+          for(const fp of new Set(selected.flatMap(r=>r.fingerprint?[r.fingerprint]:[]))){const file=fileMap.current.get(fp);if(file)void archiveFile(file,fp).catch(()=>{});}close();
         }}>{t("save",{count:selected.length})}</button>
       </>}
     </div>
