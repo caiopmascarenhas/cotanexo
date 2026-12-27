@@ -219,7 +219,7 @@ export default function Results() {
               setInput("");
             }}
           >
-            {[...modeKeys,"megadavirada" as const].map((k) => (
+            {[modeKeys[0],"megadavirada" as const,...modeKeys.slice(1)].map((k) => (
               <option key={k} value={k}>
                 {modes[k].name}
               </option>
