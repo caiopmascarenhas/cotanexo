@@ -1,4 +1,4 @@
-import ParticipantForm from "./ParticipantForm";
+import ParticipantForm,{type Person} from "./ParticipantForm";
 import {useEffect,useState,type FormEvent} from "react";
 import {useTranslation} from "react-i18next";
 import {Mail,Download,RefreshCw,LoaderCircle} from "lucide-react";
@@ -11,7 +11,7 @@ const statuses={pending:"Pendente",accepted:"Aceito",declined:"Recusado",revoked
 const outcomes:Record<string,string>={sent:"Convite enviado.",not_found:"Não encontramos uma conta confirmada com este e-mail.",already:"Já existe um convite ativo.",self:"Você não pode convidar a si mesmo.",rate_limit:"Limite de convites atingido. Tente novamente mais tarde.",missing_item:"O registro não está sincronizado."};
 export default function Invitations({target,close}:{target?:Target;close:()=>void}){
  const {t}=useTranslation(),account=useAccount();
- const [items,setItems]=useState<Invite[]>([]),[people,setPeople]=useState([{id:crypto.randomUUID(),email:"",nickname:""}]),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[confirm,setConfirm]=useState<Invite|null>(null),[detail,setDetail]=useState<{id:string;item:SharedItem}|null>(null);
+ const [items,setItems]=useState<Invite[]>([]),[people,setPeople]=useState<Person[]>([{id:crypto.randomUUID(),email:"",nickname:""}]),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[confirm,setConfirm]=useState<Invite|null>(null),[detail,setDetail]=useState<{id:string;item:SharedItem}|null>(null);
  const [tab,setTab]=useState<"received"|"sent">(target?"sent":"received");
  const uid=account?.user.id;
  async function refresh(){try{setItems(await listInvites());}catch{setMessage(t("Não foi possível consultar os convites."));}}
