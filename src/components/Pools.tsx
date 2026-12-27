@@ -569,7 +569,7 @@ export default function Pools({ onShare,onRegister, onEditGame, onReviewGame }: 
         <PoolForm
           pool={edit === true ? undefined : edit}
           close={() => setEdit(null)}
-          onSaved={id=>{open(id);if(edit===true)onShare(id);}}
+          onSaved={id=>open(id)}
         />
       )}
       {links && pool && (
