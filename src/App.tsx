@@ -1,3 +1,4 @@
+import Friends from "./components/Friends";
 import Home from "./screens/Home/Home";
 import { Preferences, usePreferences } from "./components/Preferences";
 import { Select } from "./components/Pickers";
@@ -23,6 +24,7 @@ import {
   Wallet,
   TicketCheck,
   Users,
+  UserRoundPlus,
   Mail,
   Share2,
 } from "lucide-react";
@@ -64,11 +66,12 @@ import {getArchivedFile,downloadBlob} from "./services/localVault";
 import "./components/smart.css";
 import CleanupSettings from "./components/Cleanup/CleanupSettings";
 import { Skeleton, LoadingHint, ResultSkeleton } from "./components/Skeleton/Skeleton";
-type Page = "home" | "games" | "pools" | "results" | "prizes" | "settings";
+type Page = "home" | "games" | "pools" | "results" | "prizes" | "settings" | "friends";
 const baseNav = [
   { id: "home", label: "Visão geral", short: "Início", icon: LayoutDashboard },
   { id: "games", label: "Meus jogos", short: "Jogos", icon: Ticket },
   { id: "pools", label: "Bolões", short: "Bolões", icon: Users },
+  { id: "friends", label: "Amigos", short: "Amigos", icon: UserRoundPlus },
   { id: "results", label: "Resultados", short: "Resultados", icon: ChartNoAxesCombined },
   { id: "prizes", label: "Premiações", short: "Prêmios", icon: Trophy },
   { id: "settings", label: "Configurações", short: "Ajustes", icon: Settings },
@@ -484,6 +487,7 @@ export default function App() {
               }}
             />
           )}
+          {page === "friends" && <Friends />}
           {page === "results" && <Results />}
           {page === "settings" && (
             <>
