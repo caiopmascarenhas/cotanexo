@@ -1,3 +1,5 @@
+import {useAccount} from "./AccountWorkspace";
+import {inviteAfterSave} from "../services/inviteAfterSave";
 import { formatMessage, type LocalizedMessage } from "../i18n/messages";
 import { formatReceiptPreview } from "../i18n/format";
 import { displayLocale } from "../i18n/format";
@@ -5,7 +7,7 @@ import {useTranslation} from "react-i18next";
 import "../screens/Games/Editor/Editor.i18n";
 import { Select, DateField } from "./Pickers";
 import { useState, type FormEvent } from "react";
-import { Plus, Check } from "lucide-react";
+import { Plus, Check, Trash2 } from "lucide-react";
 import {
   gameSchema,
   contestMode,
@@ -49,6 +51,9 @@ export default function GameEditor({
 }) {
   const {t}=useTranslation("screens.games.editor");
   const dispatch = useAppDispatch();
+  const account=useAccount();
+  const {t:common}=useTranslation();
+  const [people,setPeople]=useState<{id:string;email:string;nickname:string}[]>([]);
   const pools = useAppSelector((s) => poolSelectors.selectAll(s.vault.pools));
   const existingGames=useAppSelector(s=>gameSelectors.selectAll(s.vault));
   const [duplicatesConfirmed,setDuplicatesConfirmed]=useState("");
@@ -172,6 +177,7 @@ export default function GameEditor({
       setError({key:"duplicateCheck",ns:"screens.games.editor"});setDuplicatesConfirmed(signature);return;
     }
     dispatch(importSnapshot({version:1,games,pools:[],draws:[]}));
+    if(!poolId&&!existing)void inviteAfterSave(account?.flush,games.map(g=>({kind:"game",id:g.id})),people);
     onSaved(games);
   };
   return (
@@ -344,6 +350,7 @@ export default function GameEditor({
             placeholder={t("noteHint")}
           />
         </label>
+        {!poolId&&!existing&&<section className="form"><h3>{common("Adicionar participante")} <small>({common("Opcional")})</small></h3>{people.map(p=><div className="participant-editor" key={p.id}><label>{common("Apelido")}<input maxLength={100} value={p.nickname} onChange={e=>setPeople(old=>old.map(x=>x.id===p.id?{...x,nickname:e.target.value}:x))}/></label><label>{common("E-mail do amigo")}<input type="email" maxLength={320} value={p.email} onChange={e=>setPeople(old=>old.map(x=>x.id===p.id?{...x,email:e.target.value}:x))}/></label><button type="button" className="secondary" onClick={()=>setPeople(old=>old.filter(x=>x.id!==p.id))}><Trash2 size={16}/>{common("Remover")}</button></div>)}<button type="button" className="secondary" disabled={people.length>=20} onClick={()=>setPeople(old=>[...old,{id:crypto.randomUUID(),email:"",nickname:""}])}><Plus size={18}/>{common("Adicionar participante")}</button></section>}
         {error && (
           <p role="alert" className="error">
             {formatMessage(error)}
