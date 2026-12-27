@@ -1,5 +1,3 @@
-import {useAccount} from "./AccountWorkspace";
-import {inviteAfterSave} from "../services/inviteAfterSave";
 import { formatMessage, type LocalizedMessage } from "../i18n/messages";
 import { formatReceiptPreview } from "../i18n/format";
 import { displayLocale } from "../i18n/format";
@@ -7,7 +5,7 @@ import {useTranslation} from "react-i18next";
 import "../screens/Games/Editor/Editor.i18n";
 import { Select, DateField } from "./Pickers";
 import { useState, type FormEvent } from "react";
-import { Plus, Check, Trash2 } from "lucide-react";
+import { Plus, Check } from "lucide-react";
 import {
   gameSchema,
   contestMode,
@@ -19,7 +17,7 @@ import {
 } from "../domain/lotteries";
 import type { ReadyReceipt } from "../services/receiptBatch";
 import { useAppDispatch } from "../app/hooks";
-import { saveGame, poolSelectors,gameSelectors,importSnapshot } from "../features/vault";
+import { poolSelectors,gameSelectors,importSnapshot } from "../features/vault";
 
 import { LoadingHint } from "./Skeleton/Skeleton";
 import ContestBrowser, { useLatestContest } from "./ContestBrowser";
@@ -35,6 +33,7 @@ export default function GameEditor({
   initialPoolId,
   receipt,
   onSaved,
+  deferSave=false,
   onSkip,
   disabled = false,
   batch = false,
@@ -44,6 +43,7 @@ export default function GameEditor({
   initialPoolId?: string;
   receipt?: ReadyReceipt;
   onSaved: (games: Game[]) => void;
+  deferSave?: boolean;
   onSkip?: () => void;
   disabled?: boolean;
   batch?: boolean;
@@ -51,10 +51,6 @@ export default function GameEditor({
 }) {
   const {t}=useTranslation("screens.games.editor");
   const dispatch = useAppDispatch();
-  const account=useAccount();
-  const {t:common}=useTranslation();
-  const [validatedGames,setValidatedGames]=useState<Game[]|null>(null);
-  const [people,setPeople]=useState<{id:string;email:string;nickname:string}[]>([]);
   const pools = useAppSelector((s) => poolSelectors.selectAll(s.vault.pools));
   const existingGames=useAppSelector(s=>gameSelectors.selectAll(s.vault));
   const [duplicatesConfirmed,setDuplicatesConfirmed]=useState("");
@@ -177,15 +173,9 @@ export default function GameEditor({
     if(duplicatesConfirmed!==signature && duplicateGames(games,existingGames.filter(g=>g.id!==existing?.id)).length){
       setError({key:"duplicateCheck",ns:"screens.games.editor"});setDuplicatesConfirmed(signature);return;
     }
-    if(!poolId&&!initialPoolId&&!existing){setValidatedGames(games);return;}
-    dispatch(importSnapshot({version:1,games,pools:[],draws:[]}));
+    if(!deferSave)dispatch(importSnapshot({version:1,games,pools:[],draws:[]}));
     onSaved(games);
   };
-  if(validatedGames)return <form className="form" onSubmit={e=>{e.preventDefault();dispatch(importSnapshot({version:1,games:validatedGames,pools:[],draws:[]}));void inviteAfterSave(account?.flush,validatedGames.map(g=>({kind:"game",id:g.id})),people);onSaved(validatedGames);}}>
-    <section className="form"><h3>{common("Adicionar participante")} <small>({common("Opcional")})</small></h3>{people.map(p=><div className="participant-editor" key={p.id}><label>{common("Apelido")}<input maxLength={100} value={p.nickname} onChange={e=>setPeople(old=>old.map(x=>x.id===p.id?{...x,nickname:e.target.value}:x))}/></label><label>{common("E-mail do amigo")}<input type="email" maxLength={320} value={p.email} onChange={e=>setPeople(old=>old.map(x=>x.id===p.id?{...x,email:e.target.value}:x))}/></label><button type="button" className="secondary" onClick={()=>setPeople(old=>old.filter(x=>x.id!==p.id))}><Trash2 size={16}/>{common("Remover")}</button></div>)}<button type="button" className="secondary" disabled={people.length>=20} onClick={()=>setPeople(old=>[...old,{id:crypto.randomUUID(),email:"",nickname:""}])}><Plus size={18}/>{common("Adicionar participante")}</button></section>
-    <button type="submit" className="primary wide">{t("save")}</button>
-    <button type="button" className="secondary wide" onClick={()=>setValidatedGames(null)}>{common("Voltar")}</button>
-  </form>;
   return (
       <form onSubmit={submit} className="form" inert={disabled}>
         {receipt && (
