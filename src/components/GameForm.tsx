@@ -1,3 +1,8 @@
+import ParticipantForm,{type Person} from "./ParticipantForm";
+import {useAccount} from "./AccountWorkspace";
+import {inviteAfterSave} from "../services/inviteAfterSave";
+import {useAppDispatch} from "../app/hooks";
+import {importSnapshot} from "../features/vault";
 import { formatMessage, messageFromError, type LocalizedMessage } from "../i18n/messages";
 import {useTranslation} from "react-i18next";
 import "../screens/Games/ImportReceipt/ImportReceipt.i18n";
@@ -26,6 +31,12 @@ export default function GameForm({ existing, initialPoolId, close }: {
   close: () => void;
 }) {
   const {t}=useTranslation("screens.games.importReceipt");
+  const account=useAccount();
+  const dispatch=useAppDispatch();
+  const [staged,setStaged]=useState<Game[]>([]);
+  const [sharing,setSharing]=useState(false);
+  const [people,setPeople]=useState<Person[]>([]);
+  const {t:common}=useTranslation();
   const games=useAppSelector(s=>gameSelectors.selectAll(s.vault));
   const [textOpen,setTextOpen]=useState(false),[rawText,setRawText]=useState("");
   const [duplicateFiles,setDuplicateFiles]=useState(0);
@@ -77,19 +88,22 @@ export default function GameForm({ existing, initialPoolId, close }: {
     if(!parsed.rows.length){setError({key:"textNotRecognized",ns:"screens.games.importReceipt"});setRawText(text);setTextOpen(true);return;}
     setError(null);setTextOpen(false);setItems(old=>[...old,{id:crypto.randomUUID(),name:t("textImport"),source:"manual",status:"ready",raw:text,parsed}]);
   }
-  const finish = (status: ReviewStatus, _savedGames?: Game[]) => {
+  const finish = (status: ReviewStatus, savedGames?: Game[]) => {
     if (!active) return;
     if(status==="saved"&&active.fingerprint){const file=fileMap.current.get(active.fingerprint);if(file)void archiveFile(file,active.fingerprint).catch(()=>{});}
     const next = { ...completed, [active.id]: status };
     setCompleted(next);
-    if (items.length === 1 && status === "saved") { close(); }
+    const all=[...staged,...(savedGames??[])];
+    setStaged(all);
+    if(pending===1&&all.length){setSharing(true);}
   };
 
   const requestClose = () => {
-    if (busy || pending) setConfirmClose(true);
+    if (busy || pending || staged.length) setConfirmClose(true);
     else close();
   };
 
+  if(sharing)return <Modal title={common("Compartilhar")} close={requestClose} expanded><form className="form" onSubmit={e=>{e.preventDefault();dispatch(importSnapshot({version:1,games:staged,pools:[],draws:[]}));void inviteAfterSave(account?.flush,staged.filter(g=>!g.poolId).map(g=>({kind:"game",id:g.id})),people);close();}}>{staged.some(g=>!g.poolId)&&<ParticipantForm people={people} onChange={setPeople}/>}<button className="primary wide" type="submit">{common("Salvar")}</button></form></Modal>;
   if (excel) return <ExcelImport initialPoolId={initialPoolId} close={close} />;
   return (
     <Modal title={existing ? t("edit") : t("register")} close={requestClose} expanded>
@@ -149,7 +163,7 @@ export default function GameForm({ existing, initialPoolId, close }: {
         <GameEditor key={active?.id ?? existing?.id ?? "manual"} existing={existing}
           receipt={active} initialPoolId={initialPoolId} disabled={busy}
           onModeChange={mode => { preferredMode.current = mode; }}
-          batch={items.length > 1} onSaved={active ? games => finish("saved",games) : () => close()}
+          deferSave={!existing&&!initialPoolId} batch={items.length > 1} onSaved={active ? games => {if(initialPoolId){finish("saved");}else finish("saved",games);} : games => {if(existing||initialPoolId){close();return;}setStaged(games);setSharing(true);}}
           onSkip={active && items.length > 1 ? () => finish("skipped") : undefined} />
       ) : (
         <div className="receipt-completion">
