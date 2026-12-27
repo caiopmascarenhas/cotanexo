@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { CircleX } from "lucide-react";
 import {
   getFocusableElements,
   isTopLayer,
@@ -159,9 +159,9 @@ const Modal: FC<ModalProps> = ({
       >
         <header className="modal-header">
           <span className="modal-handle" aria-hidden="true" />
-          <h2 id={titleId}>{title}</h2>
+          <h2 id={titleId} style={{textAlign:"center",flex:1,paddingInline:36}}>{title}</h2>
           <button ref={closeButtonRef} type="button" className="modal-close icon-btn" aria-label={t("close")} onClick={requestClose}>
-            <X size={22} aria-hidden="true" />
+            <CircleX size={22} aria-hidden="true" />
           </button>
         </header>
         <div ref={bodyRef} className="modal-body">{children}</div>
