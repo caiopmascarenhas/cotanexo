@@ -156,3 +156,18 @@ input[type="date"]::-webkit-date-and-time-value {
 [data-theme=dark] .bottom-nav button small{color:#b7c7bd}
 [data-theme=dark] .bottom-nav button.selected small{color:#d5f5c4}
 [data-theme=dark] input::placeholder,[data-theme=dark] textarea::placeholder{color:#9baaa1}
+
+/* Shared page rhythm: one spacing owner for adjacent page sections. */
+.content{--page-gap:24px;--card-gap:16px;display:flex;flex-direction:column;gap:var(--page-gap);min-width:0}
+.content > :is(.page-head,.stats,.section,.notice,footer){margin-block:0}
+.content > .page-head + .panel{margin-top:0}
+.content .section{display:grid;gap:var(--card-gap);min-width:0}
+.content .section > .spread{margin-bottom:0;flex-wrap:wrap;row-gap:12px}
+.content .smart-insights{gap:var(--card-gap)}
+.content .smart-insights > .notice{margin:0}
+.content .friends-page{gap:var(--card-gap)}
+.content .friends-page > .page-head{margin:0}
+.content .friends-page > .notice{margin:0}
+.content > footer{margin-top:8px}
+@media(max-width:1100px){.content{--page-gap:20px}}
+@media(max-width:767px){.content{--page-gap:20px;--card-gap:12px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}.content .section > .spread > button{max-width:100%;white-space:normal}.content .smart-insights h2{min-width:0;overflow-wrap:anywhere}}
