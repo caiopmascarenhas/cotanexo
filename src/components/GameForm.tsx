@@ -21,10 +21,11 @@ import { useAppSelector } from "../app/hooks";
 import { gameSelectors } from "../features/vault";
 import "./receiptBatch.css";
 
-export default function GameForm({ existing, initialPoolId, close }: {
+export default function GameForm({ existing, initialPoolId, close, onShare }: {
   existing?: Game;
   initialPoolId?: string;
   close: () => void;
+  onShare?: (id: string) => void;
 }) {
   const {t}=useTranslation("screens.games.importReceipt");
   const games=useAppSelector(s=>gameSelectors.selectAll(s.vault));
@@ -78,12 +79,12 @@ export default function GameForm({ existing, initialPoolId, close }: {
     if(!parsed.rows.length){setError({key:"textNotRecognized",ns:"screens.games.importReceipt"});setRawText(text);setTextOpen(true);return;}
     setError(null);setTextOpen(false);setItems(old=>[...old,{id:crypto.randomUUID(),name:t("textImport"),source:"manual",status:"ready",raw:text,parsed}]);
   }
-  const finish = (status: ReviewStatus) => {
+  const finish = (status: ReviewStatus, savedGames?: Game[]) => {
     if (!active) return;
     if(status==="saved"&&active.fingerprint){const file=fileMap.current.get(active.fingerprint);if(file)void archiveFile(file,active.fingerprint).catch(()=>{});}
     const next = { ...completed, [active.id]: status };
     setCompleted(next);
-    if (items.length === 1 && status === "saved") close();
+    if (items.length === 1 && status === "saved") { close(); if(savedGames?.length===1)onShare?.(savedGames[0].id); }
   };
 
   const requestClose = () => {
@@ -151,7 +152,7 @@ export default function GameForm({ existing, initialPoolId, close }: {
         <GameEditor key={active?.id ?? existing?.id ?? "manual"} existing={existing}
           receipt={active} initialPoolId={initialPoolId} disabled={busy}
           onModeChange={mode => { preferredMode.current = mode; }}
-          batch={items.length > 1} onSaved={active ? () => finish("saved") : close}
+          batch={items.length > 1} onSaved={active ? games => finish("saved",games) : games => {close();if(!existing&&games.length===1)onShare?.(games[0].id);}}
           onSkip={active && items.length > 1 ? () => finish("skipped") : undefined} />
       ) : (
         <div className="receipt-completion">
