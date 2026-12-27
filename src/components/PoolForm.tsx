@@ -1,3 +1,5 @@
+import {useAccount} from "./AccountWorkspace";
+import {inviteAfterSave} from "../services/inviteAfterSave";
 import { formatMessage, type LocalizedMessage } from "../i18n/messages";
 import {useTranslation} from "react-i18next";
 import "../screens/Pools/Form/Form.i18n";
@@ -26,6 +28,9 @@ export default function PoolForm({
 }) {
   const {t}=useTranslation("screens.pools.form");
   const dispatch = useAppDispatch();
+  const account=useAccount();
+  const [emails,setEmails]=useState<Record<string,string>>({});
+  const {t:common}=useTranslation();
   const [name, setName] = useState(pool?.name ?? "");
   const [shares, setShares] = useState(String(pool?.totalShares ?? ""));
   const [contributionMode,setContributionMode] = useState<"equal"|"shares"|"custom">(pool?.contributionMode??"shares");
@@ -62,6 +67,7 @@ export default function PoolForm({
             return;
           }
           dispatch(savePool(parsed.data));
+          void inviteAfterSave(account?.flush,[{kind:"pool",id:parsed.data.id}],participants.map(p=>({nickname:p.name,email:emails[p.id]??""})));
           onSaved(parsed.data.id);
           close();
         }}
@@ -150,6 +156,7 @@ export default function PoolForm({
                 />
               </label>
             </div>
+            <label>{common("E-mail do amigo")} <small>({common("Opcional")})</small><input type="email" maxLength={320} value={emails[p.id]??""} onChange={e=>setEmails(old=>({...old,[p.id]:e.target.value}))}/></label>
             {contributionMode==="custom"&&<label>{t("weight")}<input type="number" min="0" step="0.01" defaultValue={p.contributionWeight===undefined?"":p.contributionWeight/100} onChange={e=>update(p.id,{contributionWeight:Math.round(Number(e.target.value)*100)})}/></label>}
             <label className="check-label">
               <input
