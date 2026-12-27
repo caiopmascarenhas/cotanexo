@@ -14,7 +14,6 @@ import {
 import { Modal } from "./Shared";
 import GameEditor from "./GameEditor";
 import ExcelImport from "./ExcelImport";
-import QRImport from "./QRImport";
 import { parseReceipt } from "../services/receipt";
 import { archiveFile,fileFingerprint } from "../services/localVault";
 import { useAppSelector } from "../app/hooks";
@@ -29,7 +28,7 @@ export default function GameForm({ existing, initialPoolId, close, onShare }: {
 }) {
   const {t}=useTranslation("screens.games.importReceipt");
   const games=useAppSelector(s=>gameSelectors.selectAll(s.vault));
-  const [textOpen,setTextOpen]=useState(false),[rawText,setRawText]=useState(""),[qrOpen,setQrOpen]=useState(false);
+  const [textOpen,setTextOpen]=useState(false),[rawText,setRawText]=useState("");
   const [duplicateFiles,setDuplicateFiles]=useState(0);
   const [allowReimport,setAllowReimport]=useState(false);
   const fileMap=useRef(new Map<string,File>());
@@ -93,7 +92,6 @@ export default function GameForm({ existing, initialPoolId, close, onShare }: {
   };
 
   if (excel) return <ExcelImport initialPoolId={initialPoolId} close={close} />;
-  if(qrOpen)return <QRImport close={()=>setQrOpen(false)} onRead={text=>{setQrOpen(false);importText(text);}}/>;
   return (
     <Modal title={existing ? t("edit") : t("register")} close={requestClose} expanded>
       {!existing && (
@@ -115,7 +113,7 @@ export default function GameForm({ existing, initialPoolId, close, onShare }: {
             </label>
           </div>
           <button type="button" className="secondary wide" disabled={busy || pending > 0} onClick={() => setExcel(true)}>{t("excel")}</button>
-          <div className="form-grid"><button className="secondary" disabled={busy||pending>0} onClick={()=>setTextOpen(v=>!v)}>{t("textImport")}</button><button className="secondary" disabled={busy||pending>0} onClick={()=>setQrOpen(true)}>{t("qrImport")}</button></div>
+          <button className="secondary wide" disabled={busy||pending>0} onClick={()=>setTextOpen(v=>!v)}>{t("textImport")}</button>
           {textOpen&&<div className="form"><label>{t("pasteText")}<textarea rows={5} maxLength={100000} value={rawText} onChange={e=>setRawText(e.target.value)}/></label><button className="primary" disabled={!rawText.trim()} onClick={()=>importText(rawText)}>{t("recognizeText")}</button></div>}
           <label className="check-label reimport-option"><input type="checkbox" checked={allowReimport} disabled={busy} onChange={e=>setAllowReimport(e.target.checked)}/>{t("allowReimport")}</label>
           {duplicateFiles>0&&<p className="notice warning">{t("duplicateFiles",{count:duplicateFiles})}</p>}
