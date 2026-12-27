@@ -12,7 +12,7 @@ import {
   Trophy,
   Wallet,
   Search,
-  ArrowLeft,
+  ChevronLeft,
   Link2,
   RefreshCw,
   ChevronRight,
@@ -248,7 +248,7 @@ export default function Pools({ onShare,onRegister, onEditGame, onReviewGame }: 
             className="text-btn pool-back"
             onClick={() => setSelected(null)}
           >
-            <ArrowLeft size={17} />{" "}{t("Voltar aos bolões")}
+            <ChevronLeft size={17} />{" "}{t("Voltar aos bolões")}
           </button>
           <div className="page-head">
             <div>
