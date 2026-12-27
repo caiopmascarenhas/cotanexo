@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useGetDrawQuery } from "../services/lotteryApi";
 import {
-  modeKeys,
+  displayModeKeys,
   modes,
   key,
   money,
@@ -219,7 +219,7 @@ export default function Results() {
               setInput("");
             }}
           >
-            {[modeKeys[0],"megadavirada" as const,...modeKeys.slice(1)].map((k) => (
+            {displayModeKeys.map((k) => (
               <option key={k} value={k}>
                 {modes[k].name}
               </option>
