@@ -40,3 +40,10 @@
 .account-card .auth-form .form-grid{gap:8px}
 .account-card .auth-form .form-grid button{min-height:44px}
 @media(max-width:600px){.account-page .account-card{padding:22px;gap:16px;border-radius:18px}}
+
+.cloud-settings.settings{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:10px}
+.cloud-settings.settings > button{width:100%;min-height:46px;justify-self:stretch;white-space:normal;overflow-wrap:anywhere}
+.cloud-settings.settings > button svg{flex-shrink:0}
+.cloud-settings.settings > .text-btn{justify-content:center;border-top:1px solid var(--line);border-radius:0;margin-top:4px;padding:12px}
+.cloud-settings .account-status{margin:0}
+.cloud-settings .spin{animation:auth-spin .8s linear infinite}
