@@ -27,3 +27,7 @@
 .cleanup-summary{padding:14px;gap:6px}
 @media(max-width:600px){.cleanup-categories{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:320px){.cleanup-categories{grid-template-columns:minmax(0,1fr)}}
+
+/* Keep labels centered even when the selection check is visible. */
+.cleanup-fieldset .cleanup-chip{position:relative;justify-content:center;text-align:center;padding-inline:26px}
+.cleanup-fieldset .cleanup-chip svg{position:absolute;right:9px;top:50%;transform:translateY(-50%);flex-shrink:0}
