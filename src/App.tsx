@@ -40,7 +40,7 @@ import {
   translateAssessmentDetail,
   key,
   modes,
-  modeKeys,
+  displayModeKeys,
   displayMode,
   money,
   type Game,
@@ -417,7 +417,7 @@ export default function App() {
                   }}
                 >
                   <option value="all">{t("Todas modalidades")}</option>
-                  {[...modeKeys,"megadavirada" as const].map((k) => (
+                  {displayModeKeys.map((k) => (
                     <option key={k} value={k}>
                       {modes[k].name}
                     </option>
