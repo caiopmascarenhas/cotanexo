@@ -1,5 +1,5 @@
 import {useId,useState,type FormEvent} from "react";
-import {ArrowLeft,Eye,EyeOff,LoaderCircle} from "lucide-react";
+import {ChevronLeft,Eye,EyeOff,LoaderCircle} from "lucide-react";
 import {useTranslation} from "react-i18next";
 import {supabase,authReturnUrl} from "../services/supabase";
 function PasswordField({label,value,onChange,minLength,autoComplete}:{label:string;value:string;onChange:(value:string)=>void;minLength:number;autoComplete:"new-password"|"current-password"}){
@@ -31,7 +31,7 @@ export default function CloudAuthForm({recover=false,onCompleted}:{recover?:bool
  const change=(next:typeof mode)=>{setMode(next);setMessage("");setPassword("");setConfirmation("");setFailed(false);};
  return <form className="form auth-form" onSubmit={submit}>
   {!recover&&<div className="auth-form-heading">
-   {mode!=="login"&&<button className="icon-btn auth-back" type="button" disabled={busy} aria-label={t("Voltar")} title={t("Voltar")} onClick={()=>change("login")}><ArrowLeft size={22} aria-hidden="true"/></button>}
+   {mode!=="login"&&<button className="icon-btn auth-back" type="button" disabled={busy} aria-label={t("Voltar")} title={t("Voltar")} onClick={()=>change("login")}><ChevronLeft size={22} aria-hidden="true"/></button>}
    <h2>{t(mode==="login"?"Entrar":mode==="signup"?"Criar conta":"Esqueci minha senha")}</h2>
   </div>}
   {!recover&&<label>{t("E-mail")}<input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>}
