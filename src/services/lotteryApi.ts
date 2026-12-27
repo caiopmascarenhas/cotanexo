@@ -59,6 +59,7 @@ export const lotteryApi = createApi({
           try {
             const response = await fetch(url, {
               headers: { Accept: "application/json" },
+              cache: "no-store",
               signal: AbortSignal.any([api.signal, AbortSignal.timeout(9000)]),
             });
             if (!response.ok) continue;
