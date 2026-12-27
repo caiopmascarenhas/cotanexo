@@ -553,6 +553,7 @@ export default function App() {
         <GameForm
           existing={form === true ? undefined : form}
           initialPoolId={formPoolId}
+          onShare={id=>setInvites({kind:"game",id})}
           close={() => {
             setForm(null);
             setFormPoolId(undefined);
