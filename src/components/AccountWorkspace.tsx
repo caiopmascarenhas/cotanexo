@@ -81,7 +81,7 @@ export default function AccountWorkspace({user}:{user:User}){
   window.addEventListener("online",online);window.addEventListener("beforeunload",unload);
   return()=>{active=false;unsubscribe();clearTimeout(timer);window.removeEventListener("online",online);window.removeEventListener("beforeunload",unload);flushRef.current=async()=>false;};
  },[user.id,attempt]);
- async function logout(){if(!await flushRef.current())return false;const {error}=await supabase!.auth.signOut({scope:"local"});return !error;}
+ async function logout(){await flushRef.current();const {error}=await supabase!.auth.signOut({scope:"local"});return !error;}
  if(!ready)return <main className="account-page"><section className="panel account-card"><h1>CotaNexo</h1><p role="status">{t(status==="error"?"Não foi possível consultar a nuvem.":"Aguarde…")}</p>{status==="error"&&<><button className="primary" onClick={()=>setAttempt(x=>x+1)}>{t("Tentar novamente")}</button><button className="secondary" onClick={()=>void supabase?.auth.signOut({scope:"local"})}>{t("Sair da conta")}</button></>}</section></main>;
  return <Context.Provider value={{user,status,flush:()=>flushRef.current(),logout,reload:()=>discardRef.current()}}><App/></Context.Provider>;
 }
