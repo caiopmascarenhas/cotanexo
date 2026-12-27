@@ -1,3 +1,4 @@
+import "./components/drawer.css";
 import Friends from "./components/Friends";
 import Home from "./screens/Home/Home";
 import { Preferences, usePreferences } from "./components/Preferences";
@@ -7,6 +8,8 @@ import { formatDate } from "./domain/contests";
 import { useState, useMemo, useEffect } from "react";
 import {
   LayoutDashboard,
+  Menu,
+  X,
   Ticket,
   ChartNoAxesCombined,
   Trophy,
@@ -84,6 +87,8 @@ const statusLabels = {
 };
 export default function App() {
   const account=useAccount();
+  const [menuOpen,setMenuOpen]=useState(false);
+  useEffect(()=>{if(!menuOpen)return;const escape=(e:KeyboardEvent)=>{if(e.key==="Escape")setMenuOpen(false);};window.addEventListener("keydown",escape);return()=>window.removeEventListener("keydown",escape);},[menuOpen]);
   const preferences = usePreferences();
   const {t} = preferences;
   const nav = baseNav.map(n=>({...n,label:t(n.label),short:t(n.short)}));
@@ -120,6 +125,7 @@ export default function App() {
     spent = games.reduce((s, g) => s + g.cost, 0),
     earned = won.reduce((s, r) => s + (r.a.prize ?? 0), 0);
   const go = (p: Page) => {
+    setMenuOpen(false);
     setPage(p);
     setListPage(1);
     setFilter("all");
@@ -309,7 +315,9 @@ export default function App() {
   ];
   return (
     <div className="app">
-      <aside className="sidebar">
+      {menuOpen&&<button className="drawer-overlay" aria-label={t("Fechar")} onClick={()=>setMenuOpen(false)}/>}
+      <aside id="main-sidebar" className={"sidebar"+(menuOpen?" drawer-open":"")}>
+        <button className="drawer-close icon-btn" aria-label={t("Fechar")} onClick={()=>setMenuOpen(false)}><X size={22}/></button>
         <button className="brand" onClick={() => go("home")} aria-label={t("CotaNexo, início")}>
           <span className="logo"><TicketCheck size={25} /></span>
           <span className="brand-text">CotaNexo<span className="brand-sub">{t("MEUS COMPROVANTES")}</span></span>
@@ -340,8 +348,8 @@ export default function App() {
       <main>
         <header className="topbar">
           <div className="header-context">
-            <button className="mobile-brand" onClick={() => go("home")} aria-label={t("CotaNexo, início")}>
-              <span className="logo"><TicketCheck size={22} /></span>
+            <button className="mobile-brand drawer-toggle" onClick={() => setMenuOpen(v=>!v)} aria-label={t("Navegação principal")} aria-expanded={menuOpen} aria-controls="main-sidebar">
+              <span className="logo"><Menu size={22} /></span>
             </button>
             <div className="crumb">
               <span className="crumb-prefix">{t("Meu painel")}{" "}<span>/</span></span>
@@ -544,16 +552,6 @@ export default function App() {
           </footer>
         </div>
       </main>
-      <nav className="bottom-nav" aria-label={t("Navegação principal móvel")}>
-        {nav.map((n) => (
-          <button key={n.id} className={page === n.id ? "selected" : ""}
-            aria-label={n.label} aria-current={page === n.id ? "page" : undefined}
-            onClick={() => go(n.id)}>
-            <n.icon size={22} aria-hidden="true" />
-            <small>{n.short}</small>
-          </button>
-        ))}
-      </nav>
       {invites&&<Invitations target={invites===true?undefined:invites} close={()=>setInvites(null)}/>}
       {exportOpen && <ExportReports kind="games" ids={filtered.map(r=>r.g.id)} close={()=>setExportOpen(false)}/>}
       {form && (
