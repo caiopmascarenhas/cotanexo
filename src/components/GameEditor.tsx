@@ -11,7 +11,7 @@ import {
   contestMode,
   displayMode,
   modes,
-  modeKeys,
+  displayModeKeys,
   type Game,
   type Mode,
 } from "../domain/lotteries";
@@ -210,7 +210,7 @@ export default function GameEditor({
               setEnteredDrawDate(undefined);
             }}
           >
-            {[...modeKeys,"megadavirada" as const].map((k) => (
+            {displayModeKeys.map((k) => (
               <option key={k} value={k}>
                 {modes[k].name}
               </option>
