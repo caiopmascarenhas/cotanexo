@@ -1,4 +1,4 @@
-# Loteria
+# CotaNexo
 
 Aplicativo pessoal para registro e conferência de comprovantes já adquiridos. Não realiza apostas.
 
@@ -21,7 +21,7 @@ A API do portal da Caixa não é documentada para terceiros. Há fallback Guidi 
 
 ## GitHub Pages
 
-Crie um repositório público `loteria` e envie o conteúdo para a branch `main`. Em Settings → Pages → Build and deployment → Source, escolha GitHub Actions. Execute o workflow GitHub Pages se necessário. A base do Vite é /loteria/. Não envie comprovantes nem backups ao repositório.
+Crie um repositório público `cotanexo` e envie o conteúdo para a branch `main`. Em Settings → Pages → Build and deployment → Source, escolha GitHub Actions. Execute o workflow GitHub Pages se necessário. A base do Vite é determinada pelo nome do repositório no GitHub Actions. O armazenamento local legado é preservado. Não envie comprovantes nem backups ao repositório.
 
 Referências:
 
@@ -39,3 +39,8 @@ O cadastro sugere o próximo concurso informado pela API (`numeroConcursoProximo
 ## Bolões
 
 Registre bolões de comprovantes já adquiridos, o total de cotas do comprovante, participantes e cotas de cada pessoa. Vincule jogos existentes ou registre comprovantes no bolão. O vínculo é exclusivo e a exclusão do bolão preserva os jogos. O valor de cada jogo deve corresponder ao valor integral da aposta registrada; o prêmio é o integral da combinação conferida pelo motor de resultados. O rateio de valores conhecidos usa aritmética em centavos e maiores restos, sem redistribuir cotas de terceiros não cadastrados. Enquanto houver resultado, rateio ou modalidade a conferir, os prêmios conhecidos são parciais. A contribuição é calculada proporcionalmente ao custo integral, e o status "recebido" é anotado manualmente, sem transações. Os dados e backups incluem bolões e participantes, mantendo compatibilidade com backups anteriores.
+
+## Conta e nuvem (Supabase)
+A conta é opcional. A sessão do Supabase não apaga nem isola os dados locais: antes de usar um navegador compartilhado, exporte os registros e faça a limpeza local quando necessário. A seção Conta e nuvem permite salvar ou importar o backup privado com confirmação explícita, além de transferir os comprovantes vinculados. O controle de revisão rejeita sobrescritas concorrentes. O armazenamento e as tabelas usam políticas RLS por usuário; não use a chave de serviço no frontend.
+
+O projeto está no plano gratuito e usa a migração registrada em `supabase/migrations`. Configure Authentication > URL Configuration para o endereço final do GitHub Pages, incluindo-o nas URLs de redirecionamento; para cadastro e recuperação públicos, configure um serviço SMTP próprio. Não publique credenciais secretas. O backup manual local continua disponível.

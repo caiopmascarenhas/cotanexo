@@ -50,6 +50,7 @@ import GameForm from "./components/GameForm";
 import Results from "./components/Results";
 import Pools from "./components/Pools";
 import Insights from "./components/Insights";
+import CloudSettings from "./components/CloudSettings";
 import ArchiveSettings from "./components/ArchiveSettings";
 import InstallSettings from "./components/InstallSettings";
 import {syncResults} from "./app/syncResults";
@@ -157,7 +158,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = t("loteria-backup.json");
+    a.download = t("cotanexo-backup.json");
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -296,9 +297,9 @@ export default function App() {
   return (
     <div className="app">
       <aside className="sidebar">
-        <button className="brand" onClick={() => go("home")} aria-label={t("Loteria, início")}>
+        <button className="brand" onClick={() => go("home")} aria-label={t("CotaNexo, início")}>
           <span className="logo"><TicketCheck size={25} /></span>
-          <span className="brand-text">Loteria<span className="brand-sub">{t("MEUS COMPROVANTES")}</span></span>
+          <span className="brand-text">CotaNexo<span className="brand-sub">{t("MEUS COMPROVANTES")}</span></span>
         </button>
         <nav aria-label={t("Navegação principal")}>
           {nav.map((n) => (
@@ -326,7 +327,7 @@ export default function App() {
       <main>
         <header className="topbar">
           <div className="header-context">
-            <button className="mobile-brand" onClick={() => go("home")} aria-label={t("Loteria, início")}>
+            <button className="mobile-brand" onClick={() => go("home")} aria-label={t("CotaNexo, início")}>
               <span className="logo"><TicketCheck size={22} /></span>
             </button>
             <div className="crumb">
@@ -512,6 +513,7 @@ export default function App() {
               </section>
             </>
           )}
+          <CloudSettings visible={page === "settings"}/>
           <footer>
             {t("Conferência pessoal · confirme premiações no")}{" "}
             <a

@@ -21,6 +21,6 @@
   "busy": "Generating file…",
   "download": "Download report",
   "count": "{{count}} record(s) to export.",
-  "gamesFilename": "lottery-games",
-  "poolsFilename": "lottery-pools"
+  "gamesFilename": "cotanexo-games",
+  "poolsFilename": "cotanexo-pools"
 }
