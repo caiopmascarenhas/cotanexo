@@ -16,3 +16,13 @@
 @media(max-width:600px){.account-page{padding:16px}.account-card{padding:20px}.account-top-actions{gap:4px}.account-top-actions .invite-label{display:none}}
 
 .account-top-actions .secondary{min-height:40px;padding:8px 10px}
+
+.auth-form-heading{display:flex;align-items:center;gap:10px;min-width:0}
+.auth-form-heading h2{margin:0;min-width:0;overflow-wrap:anywhere}
+.auth-back{flex:0 0 44px;width:44px;min-height:44px;border:1px solid var(--line);border-radius:12px}
+.auth-password-field{display:grid;gap:7px;min-width:0}
+.auth-password-input{position:relative;min-width:0}
+.auth-password-input input{padding-right:54px;min-height:48px}
+.auth-password-toggle{position:absolute;top:50%;right:2px;transform:translateY(-50%);width:44px;min-height:44px;z-index:1;border-radius:10px}
+.auth-password-toggle:active:not(:disabled){transform:translateY(-50%) scale(.98)}
+.auth-password-input input::-ms-reveal,.auth-password-input input::-ms-clear{display:none}
