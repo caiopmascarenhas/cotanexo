@@ -157,10 +157,10 @@ const Modal: FC<ModalProps> = ({
         tabIndex={-1}
         className={`modal-panel modal-panel-${size}${expanded ? " modal-panel-expanded" : ""}`}
       >
-        <header className="modal-header">
+        <header className="modal-header" style={{position:"relative"}}>
           <span className="modal-handle" aria-hidden="true" />
-          <h2 id={titleId} style={{textAlign:"center",flex:1,paddingInline:36}}>{title}</h2>
-          <button ref={closeButtonRef} type="button" className="modal-close icon-btn" aria-label={t("close")} onClick={requestClose}>
+          <h2 id={titleId} style={{textAlign:"center",width:"100%",paddingInline:44,boxSizing:"border-box"}}>{title}</h2>
+          <button ref={closeButtonRef} type="button" className="modal-close icon-btn" style={{position:"absolute",right:16,top:"50%",transform:"translateY(-50%)"}} aria-label={t("close")} onClick={requestClose}>
             <CircleX size={22} aria-hidden="true" />
           </button>
         </header>
