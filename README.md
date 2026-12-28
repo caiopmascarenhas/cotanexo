@@ -44,3 +44,26 @@ Registre bolões de comprovantes já adquiridos, o total de cotas do comprovante
 A conta é opcional. A sessão do Supabase não apaga nem isola os dados locais: antes de usar um navegador compartilhado, exporte os registros e faça a limpeza local quando necessário. A seção Conta e nuvem permite salvar ou importar o backup privado com confirmação explícita, além de transferir os comprovantes vinculados. O controle de revisão rejeita sobrescritas concorrentes. O armazenamento e as tabelas usam políticas RLS por usuário; não use a chave de serviço no frontend.
 
 O projeto está no plano gratuito e usa a migração registrada em `supabase/migrations`. Configure Authentication > URL Configuration para o endereço final do GitHub Pages, incluindo-o nas URLs de redirecionamento; para cadastro e recuperação públicos, configure um serviço SMTP próprio. Não publique credenciais secretas. O backup manual local continua disponível.
+
+### Amigos, convites e e-mail
+
+As migrations de amizade e compatibilidade dos convites criam a tabela privada
+`cotanexo_internal.cotanexo_friends` e as RPCs autenticadas. A lista de amigos
+distingue contas ainda não confirmadas, solicitações pendentes, aceitas e
+recusadas. Somente amigos aceitos são selecionáveis como participantes.
+O proprietário pode revogar o compartilhamento e marcar o pagamento. Excluir um
+registro revoga seus convites ativos; cópias anteriormente baixadas não podem
+ser revogadas.
+
+A aplicação mantém os redirecionamentos de links antigos e também aceita códigos
+de uso único na confirmação e recuperação. Os modelos opcionais
+`supabase/templates/confirmation.html` (assunto: **Confirme seu e-mail**)
+e `supabase/templates/recovery.html` (assunto: **Redefina sua senha**) podem
+ser publicados em Authentication > Email Templates. Publique os modelos de código
+**somente após** a versão da aplicação com validação OTP estar disponível.
+Eles não contêm links de uso único, que podem ser consumidos por scanners de e-mail.
+No SMTP do provedor transacional, desative a reescrita/rastreamento dos links de
+autenticação. Use um remetente verificado e, quando houver domínio próprio,
+configure DKIM, DMARC e SPF conforme a documentação do provedor.
+A validação de domínio e a reputação de envio são externas ao projeto; não
+desative a confirmação de e-mail para contornar filtros de spam.

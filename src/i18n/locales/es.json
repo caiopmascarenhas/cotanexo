@@ -365,5 +365,17 @@
   "Sem cadastro": "Sin registro",
   "Opcional": "Opcional",
   "Salvar": "Guardar",
-  "Adicione amigos na aba Amigos.": "Añade amigos en la pestaña Amigos."
+  "Adicione amigos na aba Amigos.": "Añade amigos en la pestaña Amigos.",
+  "Aceite uma solicitação de amizade antes de selecionar participantes.": "Acepta una solicitud de amistad antes de seleccionar participantes.",
+  "E-mail ou senha incorretos.": "Correo electrónico o contraseña incorrectos.",
+  "Confirme seu e-mail antes de entrar.": "Confirma tu correo electrónico antes de iniciar sesión.",
+  "O código ou link expirou. Solicite outro.": "El código o enlace ha caducado. Solicita otro.",
+  "Aguarde alguns instantes antes de solicitar novamente.": "Espera un momento antes de volver a solicitarlo.",
+  "Escolha uma senha mais forte.": "Elige una contraseña más segura.",
+  "Confirmar e-mail": "Confirmar correo electrónico",
+  "Recuperar senha": "Recuperar contraseña",
+  "Use o link de confirmação ou digite o código caso o e-mail recebido contenha um.": "Usa el enlace de confirmación o introduce el código si el correo contiene uno.",
+  "Código de verificação": "Código de verificación",
+  "Verificar código": "Verificar código",
+  "Reenviar e-mail": "Reenviar correo electrónico"
 }

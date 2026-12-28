@@ -1,6 +1,6 @@
 import {supabase} from "./supabase";
 export type Target={kind:"game"|"pool";id:string};
-export type Invite={id:string;owner_id:string;recipient_id:string;owner_email:string;recipient_email:string;kind:Target["kind"];item_id:string;label:string;status:"pending"|"accepted"|"declined"|"revoked";paid:boolean};
+export type Invite={id:string;owner_id:string;recipient_id:string;owner_email:string;recipient_email:string;recipient_nickname?:string|null;kind:Target["kind"];item_id:string;label:string;status:"pending"|"accepted"|"declined"|"revoked";paid:boolean};
 export type SharedGame={mode:import("../domain/lotteries").Mode;contest:number;numbers:number[];cost:number;date:string;drawDate?:string;extra?:string};
 export type SharedItem={kind:Target["kind"];label:string;games:SharedGame[];totalShares:number|null};
 export async function listInvites(){const {data,error}=await supabase!.from("cotanexo_invitations").select("*").order("updated_at",{ascending:false}).limit(500);if(error)throw error;return data as Invite[];}

@@ -10,6 +10,15 @@ export function parseCloudBackup(value:unknown):CloudBackup{
   if(!row||!Number.isSafeInteger(row.revision)||Number(row.revision)<1||typeof row.updated_at!=="string")throw Error("Invalid cloud backup");
   return {revision:Number(row.revision),updatedAt:row.updated_at,snapshot:snapshotSchema.parse(row.snapshot)};
 }
+// JSONB does not preserve object key order. Compare canonical snapshots before
+// treating a lost server acknowledgement as a conflicting edit.
+export function snapshotsEqual(left:Snapshot,right:Snapshot){
+  const canonical=(value:unknown)=>JSON.stringify(value,(_key,item:unknown)=>{
+    if(!item||typeof item!=="object"||Array.isArray(item))return item;
+    return Object.fromEntries(Object.entries(item).sort(([a],[b])=>a.localeCompare(b)));
+  });
+  return canonical(left)===canonical(right);
+}
 export async function readCloudBackup(userId:string):Promise<CloudBackup|null>{
   const {data,error}=await client().from("loteria_vaults").select("revision,updated_at,snapshot").eq("user_id",userId).maybeSingle();
   if(error)throw error;

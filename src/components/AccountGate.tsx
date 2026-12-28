@@ -2,7 +2,7 @@ import {useEffect,useState} from "react";
 import type {Session} from "@supabase/supabase-js";
 import {TicketCheck,LoaderCircle} from "lucide-react";
 import {useTranslation} from "react-i18next";
-import {supabase,recoveryLink} from "../services/supabase";
+import {supabase,recoveryLink,initialAuthLink} from "../services/supabase";
 import CloudAuthForm from "./CloudAuthForm";
 import AccountWorkspace from "./AccountWorkspace";
 import "./account.css";
@@ -15,9 +15,14 @@ export default function AccountGate(){
   if(!supabase){setReady(true);return;}
   const {data:{subscription}}=supabase.auth.onAuthStateChange((event,next)=>{
    setSession(next);setReady(true);
-   if(event==="PASSWORD_RECOVERY")setRecovery(true);
-   if(event==="INITIAL_SESSION"&&!next)setRecovery(false);
-   if(event==="SIGNED_OUT")setRecovery(false);
+   if(event==="PASSWORD_RECOVERY"){
+    setRecovery(true);
+    try{if(next)sessionStorage.setItem("cotanexo:recovery",next.user.id);}catch{}
+   }
+   if(event==="INITIAL_SESSION"){
+    try{setRecovery(!!next&&(recoveryLink||sessionStorage.getItem("cotanexo:recovery")===next.user.id));}catch{if(!next)setRecovery(false);}
+   }
+   if(event==="SIGNED_OUT"){setRecovery(false);try{sessionStorage.removeItem("cotanexo:recovery");}catch{}}
   });
   return()=>subscription.unsubscribe();
  },[]);
@@ -26,6 +31,6 @@ export default function AccountGate(){
  return <main className="account-page"><section className="panel account-card">
  <div className="account-brand"><span className="logo"><TicketCheck size={30}/></span><strong>CotaNexo</strong></div>
  <><h1>{t(recovery&&session?"Nova senha":"Sua conta CotaNexo")}</h1><p>{t("Organize seus jogos e bolões com segurança, em qualquer dispositivo.")}</p>
- <CloudAuthForm recover={recovery&&!!session} onCompleted={()=>setRecovery(false)}/></>
+ <CloudAuthForm recover={recovery&&!!session} linkError={!!initialAuthLink.error} onCompleted={()=>{setRecovery(false);try{sessionStorage.removeItem("cotanexo:recovery");}catch{}}}/></>
  </section></main>;
 }

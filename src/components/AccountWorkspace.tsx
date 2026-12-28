@@ -5,7 +5,7 @@ import {useTranslation} from "react-i18next";
 import App from "../App";
 import {store} from "../app/store";
 import {gameSelectors,poolSelectors,hydrateSnapshot,storageFailed,type Snapshot} from "../features/vault";
-import {readCloudBackup,saveCloudBackup} from "../services/cloudVault";
+import {readCloudBackup,saveCloudBackup,snapshotsEqual} from "../services/cloudVault";
 import {setVaultScope} from "../services/localVault";
 import {supabase} from "../services/supabase";
 import {persistDraft,readDraft,type Draft} from "../services/accountDraft";
@@ -38,7 +38,14 @@ export default function AccountWorkspace({user}:{user:User}){
      if(active)setStatus(draft.dirty?"pending":"saved");return true;
     }catch{
      if(active){
-      try{const remote=await readCloudBackup(id);if((remote?.revision??null)!==revision)conflict=true;}catch{}
+      try{
+       const remote=await readCloudBackup(id);
+       if(remote&&snapshotsEqual(remote.snapshot,saving)){
+        draft={snapshot:draft.snapshot,revision:remote.revision,dirty:draft.snapshot!==saving};
+        persist();if(active)setStatus(draft.dirty?"pending":"saved");return true;
+       }
+       if((remote?.revision??null)!==revision)conflict=true;
+      }catch{}
       if(active)setStatus(conflict?"conflict":"error");
      }
      return false;
@@ -60,7 +67,9 @@ export default function AccountWorkspace({user}:{user:User}){
     const remote=await readCloudBackup(id);
     if(!active)return;
     const rev=remote?.revision??null;
-    if(cached?.dirty){draft=cached;conflict=cached.revision!==rev;}
+    if(cached?.dirty&&remote&&snapshotsEqual(cached.snapshot,remote.snapshot)){
+     draft={snapshot:remote.snapshot,revision:rev,dirty:false};
+    }else if(cached?.dirty){draft=cached;conflict=cached.revision!==rev;}
     else draft={snapshot:remote?.snapshot??empty,revision:rev,dirty:false};
    }catch{
     if(!active)return;

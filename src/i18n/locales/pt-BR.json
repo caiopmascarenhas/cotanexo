@@ -365,5 +365,17 @@
   "Sem cadastro": "Sem cadastro",
   "Opcional": "Opcional",
   "Salvar": "Salvar",
-  "Adicione amigos na aba Amigos.": "Adicione amigos na aba Amigos."
+  "Adicione amigos na aba Amigos.": "Adicione amigos na aba Amigos.",
+  "Aceite uma solicitação de amizade antes de selecionar participantes.": "Aceite uma solicitação de amizade antes de selecionar participantes.",
+  "E-mail ou senha incorretos.": "E-mail ou senha incorretos.",
+  "Confirme seu e-mail antes de entrar.": "Confirme seu e-mail antes de entrar.",
+  "O código ou link expirou. Solicite outro.": "O código ou link expirou. Solicite outro.",
+  "Aguarde alguns instantes antes de solicitar novamente.": "Aguarde alguns instantes antes de solicitar novamente.",
+  "Escolha uma senha mais forte.": "Escolha uma senha mais forte.",
+  "Confirmar e-mail": "Confirmar e-mail",
+  "Recuperar senha": "Recuperar senha",
+  "Use o link de confirmação ou digite o código caso o e-mail recebido contenha um.": "Use o link de confirmação ou digite o código caso o e-mail recebido contenha um.",
+  "Código de verificação": "Código de verificação",
+  "Verificar código": "Verificar código",
+  "Reenviar e-mail": "Reenviar e-mail"
 }

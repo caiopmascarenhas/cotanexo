@@ -1,5 +1,28 @@
+import {z} from "zod";
 import {supabase} from "./supabase";
-export type Friend={id:string;email:string;nickname:string;status:"accepted"|"pending"|"unregistered"|"declined";incoming:boolean};
-export async function listFriends(){const {data,error}=await supabase!.rpc("cotanexo_list_friends");if(error)throw error;return data as Friend[];}
-export async function addFriend(email:string,nickname:string){const {error}=await supabase!.rpc("cotanexo_add_friend",{p_email:email.trim(),p_nickname:nickname.trim()});if(error)throw error;}
-export async function respondFriend(id:string,accept:boolean){const {error}=await supabase!.rpc("cotanexo_respond_friend",{p_id:id,p_accept:accept});if(error)throw error;}
+
+const friendSchema=z.object({
+  id:z.string().uuid(),
+  email:z.string().min(1),
+  nickname:z.string().min(1),
+  status:z.enum(["accepted","pending","unregistered","declined"]),
+  incoming:z.boolean(),
+});
+export type Friend=z.infer<typeof friendSchema>;
+export const parseFriends=(data:unknown):Friend[]=>z.array(friendSchema).parse(data);
+export const canSelectFriend=(friend:Friend)=>friend.status==="accepted";
+
+export async function listFriends(){
+  const {data,error}=await supabase!.rpc("cotanexo_list_friends");
+  if(error)throw error;
+  return parseFriends(data);
+}
+export async function addFriend(email:string,nickname:string){
+  const {data,error}=await supabase!.rpc("cotanexo_add_friend",{p_email:email.trim(),p_nickname:nickname.trim()});
+  if(error)throw error;
+  return z.string().uuid().parse(data);
+}
+export async function respondFriend(id:string,accept:boolean){
+  const {data,error}=await supabase!.rpc("cotanexo_respond_friend",{p_id:id,p_accept:accept});
+  if(error||data!==true)throw error??Error("Friend request unavailable");
+}

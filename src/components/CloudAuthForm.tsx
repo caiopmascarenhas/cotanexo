@@ -2,6 +2,7 @@ import {useId,useState,type FormEvent} from "react";
 import {ChevronLeft,Eye,EyeOff,LoaderCircle} from "lucide-react";
 import {useTranslation} from "react-i18next";
 import {supabase,authReturnUrl} from "../services/supabase";
+import {authErrorMessage} from "../services/authLinks";
 function PasswordField({label,value,onChange,minLength,autoComplete}:{label:string;value:string;onChange:(value:string)=>void;minLength:number;autoComplete:"new-password"|"current-password"}){
  const {t}=useTranslation(),id=useId();
  const [visible,setVisible]=useState(false);
@@ -14,9 +15,21 @@ function PasswordField({label,value,onChange,minLength,autoComplete}:{label:stri
   </div>
  </div>;
 }
-export default function CloudAuthForm({recover=false,onCompleted}:{recover?:boolean;onCompleted?:()=>void}){
+export default function CloudAuthForm({recover=false,onCompleted,linkError=false}:{recover?:boolean;onCompleted?:()=>void;linkError?:boolean}){
  const {t}=useTranslation();
- const [mode,setMode]=useState<"login"|"signup"|"reset">("login"),[email,setEmail]=useState(""),[password,setPassword]=useState(""),[confirmation,setConfirmation]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[failed,setFailed]=useState(false);
+ const [mode,setMode]=useState<"login"|"signup"|"reset"|"verify"|"reset-code">("login"),[email,setEmail]=useState(""),[password,setPassword]=useState(""),[confirmation,setConfirmation]=useState(""),[code,setCode]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState(linkError?t("O código ou link expirou. Solicite outro."):""),[failed,setFailed]=useState(linkError);
+ const codeMode=mode==="verify"||mode==="reset-code";
+ async function requestCode(){
+  if(!supabase||busy||!email.trim())return;
+  setBusy(true);setFailed(false);setMessage("");
+  try{
+   const {error}=mode==="reset-code"
+     ?await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:authReturnUrl()})
+     :await supabase.auth.resend({type:"signup",email:email.trim(),options:{emailRedirectTo:authReturnUrl()}});
+   if(error)throw error;
+   setMessage(t("Se a conta existir, você receberá instruções por e-mail."));
+  }catch(error){setFailed(true);setMessage(t(authErrorMessage(error)));}finally{setBusy(false);}
+ }
  async function submit(e:FormEvent){
   e.preventDefault();if(!supabase||busy)return;
   if((recover||mode==="signup")&&password!==confirmation){setFailed(true);setMessage(t("As senhas não coincidem."));return;}
@@ -25,20 +38,24 @@ export default function CloudAuthForm({recover=false,onCompleted}:{recover?:bool
    if(recover){const {error}=await supabase.auth.updateUser({password});if(error)throw error;setMessage(t("Senha atualizada."));onCompleted?.();}
    else if(mode==="login"){const {error}=await supabase.auth.signInWithPassword({email:email.trim(),password});if(error)throw error;setPassword("");}
    else if(mode==="signup"){const {error}=await supabase.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:authReturnUrl()}});if(error)throw error;setMode("login");setConfirmation("");setMessage(t("Verifique seu e-mail para confirmar a conta."));setPassword("");}
-   else{const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:authReturnUrl()});if(error)throw error;setMessage(t("Se a conta existir, você receberá instruções por e-mail."));}
-  }catch{setFailed(true);setMessage(t("Não foi possível concluir. Confira os dados e tente novamente."));}finally{setBusy(false);}
+   else if(codeMode){const {error}=await supabase.auth.verifyOtp({email:email.trim(),token:code.trim(),type:mode==="verify"?"email":"recovery"});if(error)throw error;setCode("");}
+   else{const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:authReturnUrl()});if(error)throw error;setMode("reset-code");setMessage(t("Se a conta existir, você receberá instruções por e-mail."));}
+  }catch(error){setFailed(true);setMessage(t(authErrorMessage(error)));}finally{setBusy(false);}
  }
- const change=(next:typeof mode)=>{setMode(next);setMessage("");setPassword("");setConfirmation("");setFailed(false);};
+ const change=(next:typeof mode)=>{setMode(next);setMessage("");setPassword("");setConfirmation("");setCode("");setFailed(false);};
  return <form className="form auth-form" onSubmit={submit}>
   {!recover&&<div className="auth-form-heading">
    {mode!=="login"&&<button className="icon-btn auth-back" type="button" disabled={busy} aria-label={t("Voltar")} title={t("Voltar")} onClick={()=>change("login")}><ChevronLeft size={22} aria-hidden="true"/></button>}
-   <h2>{t(mode==="login"?"Entrar":mode==="signup"?"Criar conta":"Esqueci minha senha")}</h2>
+   <h2>{t(mode==="login"?"Entrar":mode==="signup"?"Criar conta":mode==="verify"?"Confirmar e-mail":mode==="reset-code"?"Recuperar senha":"Esqueci minha senha")}</h2>
   </div>}
   {!recover&&<label>{t("E-mail")}<input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>}
-  {(recover||mode!=="reset")&&<PasswordField key={recover?"recovery":mode} label={recover?t("Nova senha"):t("Senha")} minLength={recover||mode==="signup"?8:1} autoComplete={recover||mode==="signup"?"new-password":"current-password"} value={password} onChange={setPassword}/>}
+  {(recover||mode==="login"||mode==="signup")&&<PasswordField key={recover?"recovery":mode} label={recover?t("Nova senha"):t("Senha")} minLength={recover||mode==="signup"?8:1} autoComplete={recover||mode==="signup"?"new-password":"current-password"} value={password} onChange={setPassword}/>}
   {(recover||mode==="signup")&&<PasswordField key={recover?"recovery-confirm":"signup-confirm"} label={t("Confirmar senha")} minLength={8} autoComplete="new-password" value={confirmation} onChange={setConfirmation}/>}
+  {!recover&&codeMode&&<><p>{t("Use o link de confirmação ou digite o código caso o e-mail recebido contenha um.")}</p><label>{t("Código de verificação")}<input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,10}" value={code} maxLength={10} onChange={e=>setCode(e.target.value.replace(/[^0-9]/g,""))}/></label></>}
   {message&&<p role="status" className={failed?"error":"notice"}>{message}</p>}
-  <button className="primary auth-submit" aria-busy={busy} aria-label={busy?t("Aguarde…"):undefined} disabled={busy||!supabase} type="submit">{busy?<LoaderCircle size={22} className="spin" aria-hidden="true"/>:recover?t("Salvar nova senha"):mode==="login"?t("Entrar"):mode==="signup"?t("Criar conta"):t("Enviar recuperação")}</button>
-  {!recover&&mode==="login"&&<div className="form-grid"><button className="secondary" disabled={busy} type="button" onClick={()=>change("signup")}>{t("Criar conta")}</button><button className="secondary" type="button" onClick={()=>change("reset")}>{t("Esqueci minha senha")}</button></div>}
+  <button className="primary auth-submit" aria-busy={busy} aria-label={busy?t("Aguarde…"):undefined} disabled={busy||!supabase} type="submit">{busy?<LoaderCircle size={22} className="spin" aria-hidden="true"/>:recover?t("Salvar nova senha"):mode==="login"?t("Entrar"):mode==="signup"?t("Criar conta"):codeMode?t("Verificar código"):t("Enviar recuperação")}</button>
+  {!recover&&codeMode&&<button className="secondary" type="button" disabled={busy||!email.trim()} onClick={()=>void requestCode()}>{busy?<LoaderCircle size={18} className="spin"/>:t("Reenviar e-mail")}</button>}
+  {!recover&&mode==="login"&&<button className="text-btn" type="button" disabled={busy} onClick={()=>change("verify")}>{t("Confirmar e-mail")}</button>}
+  {!recover&&mode==="login"&&<div className="form-grid"><button className="secondary" disabled={busy} type="button" onClick={()=>change("signup")}>{t("Criar conta")}</button><button className="secondary" disabled={busy} type="button" onClick={()=>change("reset")}>{t("Esqueci minha senha")}</button></div>}
  </form>;
 }
