@@ -88,7 +88,43 @@ const statusLabels = {
 export default function App() {
   const account=useAccount();
   const [menuOpen,setMenuOpen]=useState(false);
-  useEffect(()=>{if(!menuOpen)return;const escape=(e:KeyboardEvent)=>{if(e.key==="Escape")setMenuOpen(false);};window.addEventListener("keydown",escape);return()=>window.removeEventListener("keydown",escape);},[menuOpen]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    const media = window.matchMedia("(max-width: 1100px)");
+    const root = document.documentElement;
+    const body = document.body;
+    const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    const originalTheme = theme?.content;
+    const rootBackground = root.style.backgroundColor;
+    const bodyBackground = body.style.backgroundColor;
+    const restore = () => {
+      root.style.backgroundColor = rootBackground;
+      body.style.backgroundColor = bodyBackground;
+      if (theme && originalTheme !== undefined) theme.content = originalTheme;
+    };
+    const update = () => {
+      if (!media.matches) {
+        restore();
+        return;
+      }
+      const sidebar = document.getElementById("main-sidebar");
+      const color = sidebar ? getComputedStyle(sidebar).backgroundColor : "#ffffff";
+      root.style.backgroundColor = color;
+      body.style.backgroundColor = color;
+      if (theme) theme.content = color;
+    };
+    update();
+    media.addEventListener("change", update);
+    window.addEventListener("keydown", escape);
+    return () => {
+      restore();
+      media.removeEventListener("change", update);
+      window.removeEventListener("keydown", escape);
+    };
+  }, [menuOpen]);
   const preferences = usePreferences();
   const {t} = preferences;
   const nav = baseNav.map(n=>({...n,label:t(n.label),short:t(n.short)}));
