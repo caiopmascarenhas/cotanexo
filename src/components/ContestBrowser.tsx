@@ -43,11 +43,11 @@ export function useLatestContest(mode: Mode) {
         undefined,
       ),
   );
-  const latest = latestOfficial && contestMatchesMode(mode,latestOfficial.contest)
-    ? latestOfficial : regularQuery.currentData ?? cached;
+  const candidates = [latestOfficial, regularQuery.currentData, cached].filter((d): d is Draw => !!d && contestMatchesMode(mode,d.contest));
+  const latest = candidates.reduce<Draw | undefined>((best,d)=>!best || d.contest>best.contest || (d.contest===best.contest && d.updatedAt>best.updatedAt) ? d : best,undefined);
   // The common API may return Virada as its latest draw. Its announced successor
   // is still the next regular contest (if published); do not expose Virada itself.
-  const upcoming = upcomingForMode(mode, previous ? latestOfficial : latest);
+  const upcoming = upcomingForMode(mode, previous && latestOfficial && (!latest || latestOfficial.contest>latest.contest) ? latestOfficial : latest);
   return { latest, upcoming, query: previous ? regularQuery : query };
 }
 
