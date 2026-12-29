@@ -48,3 +48,16 @@ describe("account synchronization worker",()=>{
   expect(await synchronizeVault(f.io,true)).toBe(true);expect(f.backups).toEqual([old]);expect(f.draft.dirty).toBe(false);
  });
 });
+
+describe("alterações diretas na base com a mesma revisão",()=>{
+ it("remove os jogos realmente excluídos antes de uma nova importação",async()=>{
+  const base=snap(game("old")),f=fixture({snapshot:base,base,revision:3,dirty:false},{revision:3,updatedAt:"new",snapshot:snap()});
+  expect(await synchronizeVault(f.io,true)).toBe(true);
+  expect(f.draft.snapshot.games).toEqual([]);
+ });
+ it("não ressuscita jogos excluídos quando outro jogo local aguarda envio",async()=>{
+  const base=snap(game("old")),f=fixture({snapshot:snap(game("old"),game("new")),base,revision:3,dirty:true},{revision:3,updatedAt:"new",snapshot:snap()});
+  expect(await synchronizeVault(f.io,true)).toBe(true);
+  expect(f.cloud.snapshot.games.map(g=>g.id)).toEqual(["new"]);
+ });
+});

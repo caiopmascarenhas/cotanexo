@@ -54,7 +54,7 @@
   "registeredValue": "Valor dos novos jogos",
   "linkWithoutDuplicates": "Os jogos existentes serão vinculados ao bolão sem criar duplicatas.",
   "otherPoolGames": "{{count}} jogo(s) já pertence(m) a outro bolão e não será(ão) movido(s). Desvincule-os antes de importar novamente.",
-  "changedGames": "Alguns jogos foram alterados ou excluídos em outra sessão. Reabra a importação.",
+  "changedGames": "Alguns jogos foram alterados ou excluídos. Atualize a revisão para conferir novamente os comprovantes afetados.",
   "failedCount": "{{count}} arquivo(s) não puderam ser lidos.",
   "savePrivateCloud": "Guardar comprovantes na minha nuvem privada",
   "savePrivateCloudHint": "Permite baixar os originais em outros dispositivos. Os arquivos ficam restritos à sua conta.",

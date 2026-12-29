@@ -82,6 +82,8 @@ export default function GameForm({ existing, initialPoolId, close }: {
   const registered = items.filter(item => item.status === "registered").length;
   const skipped = items.filter(item => completed[item.id] === "skipped").length;
   const [saving,setSaving]=useState(false);
+  const [refreshingReview,setRefreshingReview]=useState(false);
+  const detectedReviewRef=useRef<HTMLDivElement>(null);
   const busy = !!progress;
 
   async function importFiles(files: File[]) {
@@ -100,6 +102,8 @@ export default function GameForm({ existing, initialPoolId, close }: {
       setDuplicateFiles(duplicates);
       const reviewed = await readReceiptBatch(unique, active?.parsed.mode ?? preferredMode.current, setProgress, undefined, controller.signal);
       if (!controller.signal.aborted) {
+        if(account){setProgress(common("Sincronizando comprovantes e jogos…"));if(!await account.refresh()){setError({key:"Não foi possível consultar a nuvem."});return;}}
+        if(controller.signal.aborted)return;
         const knownGames=gameSelectors.selectAll(store.getState().vault);
         const reconciled=reviewed.map(item=>reconcileReceipt(item,knownGames,allowReimport,initialPoolId));
         const merged=mergeReceiptReviews(items,reconciled);
@@ -135,6 +139,27 @@ export default function GameForm({ existing, initialPoolId, close }: {
     else close();
   };
 
+  async function refreshReview(){
+    if(refreshingReview||saving)return;
+    setRefreshingReview(true);setSaveError(false);
+    try{
+      if(account&&!await account.refresh())throw Error("sync");
+      const current=gameSelectors.selectAll(store.getState().vault);
+      const freshPlan=planReceiptImport(items,completed,staged,current,initialPoolId);
+      const invalid=new Set(freshPlan.unavailable);
+      const affected=items.filter(item=>item.status!=="error"&&item.matches?.some(match=>invalid.has(match.id)));
+      if(!affected.length)return;
+      const affectedIds=new Set(affected.map(item=>item.id));
+      const affectedFingerprints=new Set(affected.map(item=>item.fingerprint));
+      const next=items.map(item=>item.status!=="error"&&affectedIds.has(item.id)
+        ?reconcileReceipt({...item,status:"ready",alreadyRegistered:undefined,matches:undefined,parsed:parseReceipt(item.raw,item.parsed.mode)},current,allowReimport,initialPoolId):item);
+      const done=Object.fromEntries(Object.entries(completed).filter(([id])=>!affectedIds.has(id)));
+      setCompleted(done);setItems(next);
+      setStaged(old=>old.filter(game=>!game.sourceFingerprint||!affectedFingerprints.has(game.sourceFingerprint)));
+      if(nextReceipt(next,done))setSharing(false);
+    }catch{setSaveError(true);}finally{setRefreshingReview(false);}
+  }
+
   if(sharing){
     const samePool=staged.length&&staged.every(g=>g.poolId===staged[0].poolId)?staged[0].poolId:undefined;
     const target=initialPoolId??targetPool??samePool??"";
@@ -144,9 +169,12 @@ export default function GameForm({ existing, initialPoolId, close }: {
     const poolName=pools.find(p=>p.id===destination)?.name;
     const hasFiles=plan.files.some(item=>item.status!=="error"&&!!item.fingerprint);
     const hasWork=!!(staged.length||plan.toLink.length||hasFiles);
-    return <Modal key="import-confirmation" title={items.length?t("confirmImport"):common("Participantes do jogo")} closeDisabled={saving} close={()=>setConfirmClose(true)}>
+    const missingManualName=staged.some(g=>!g.poolId)&&manualPeople.some(p=>!p.name.trim());
+    return <Modal key="import-confirmation" title={items.length?t("confirmImport"):common("Participantes do jogo")} expanded={items.length>0} closeDisabled={saving||refreshingReview} close={()=>setConfirmClose(true)}>
       <form className="form" onSubmit={async e=>{
-        e.preventDefault();if(saving||!hasWork||plan.unavailable.length||detectedNames.length||staged.some(g=>!g.poolId)&&manualPeople.some(p=>!p.name.trim()))return;
+        e.preventDefault();if(saving||refreshingReview)return;
+        if(detectedNames.length){detectedReviewRef.current?.scrollIntoView({block:"start",behavior:"smooth"});detectedReviewRef.current?.focus({preventScroll:true});return;}
+        if(!hasWork||plan.unavailable.length||missingManualName)return;
         setSaving(true);setSaveError(false);setFileSaveError(false);
         try{
           if(account&&!await account.refresh())throw Error("sync");
@@ -181,18 +209,22 @@ export default function GameForm({ existing, initialPoolId, close }: {
         }catch{setSaveError(true);}finally{setSaving(false);}
       }}>
         {items.length>0&&<ImportReviewSummary plan={plan} staged={staged} poolName={poolName} failed={failed}/>}
+        {!!plan.unavailable.length&&<ActionButton type="button" busy={refreshingReview} disabled={saving} className="secondary wide" onClick={()=>void refreshReview()}>{common("Atualizar revisão")}</ActionButton>}
         {hasFiles&&account&&<label className="check-label reimport-option import-cloud-option"><input type="checkbox" checked={saveToCloud} disabled={saving} onChange={e=>setSaveToCloud(e.target.checked)}/><span>{t("savePrivateCloud")}<small>{t("savePrivateCloudHint")}</small></span></label>}
         {detectedNames.length>0&&<>
           <label>{common("Bolão dos participantes identificados")}<Select value={target} disabled={saving||!!initialPoolId} onChange={e=>setTargetPool(e.target.value)}>
             <option value="">{common("Criar novo bolão")}</option>{pools.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
           </Select></label>
           <small>{common("Ao usar os nomes, todos os jogos desta importação serão vinculados ao bolão escolhido.")}</small>
-          <DetectedParticipants names={detectedNames} disabled={saving||!targetExists} onIgnore={()=>setDetectedNames([])} onUse={names=>setReviewPool({id:target,names})}/>
+          <div ref={detectedReviewRef} tabIndex={-1}><DetectedParticipants names={detectedNames} disabled={saving||!targetExists} onIgnore={()=>setDetectedNames([])} onUse={names=>setReviewPool({id:target,names})}/></div>
         </>}
         {!detectedNames.length&&staged.some(g=>!g.poolId)&&<><ManualGameParticipantFields people={manualPeople} onChange={setManualPeople} disabled={saving}/>{staged.filter(g=>!g.poolId).length>1&&<small>{common("Os participantes selecionados serão aplicados aos jogos individuais desta importação.")}</small>}<section className="form participant-category"><ParticipantForm people={people} onChange={setPeople} beforeList={<small>{common("Amigos aceitos podem receber acesso ao jogo pelo aplicativo.")}</small>}/></section></>}
         {fileSaveError&&<p role="alert" className="error">{t("fileSaveError")}</p>}
         {saveError&&<p role="alert" className="error">{common("Não foi possível concluir. Confira os dados e tente novamente.")}</p>}
-        <ActionButton className="primary wide" type="submit" busy={saving} disabled={!hasWork||!!plan.unavailable.length||!!detectedNames.length||staged.some(g=>!g.poolId)&&manualPeople.some(p=>!p.name.trim())}>{items.length?t(initialPoolId&&staged.length+plan.toLink.length>0?"confirmPoolGames":staged.length?"confirmGames":"saveReceipt", {count:staged.length+plan.toLink.length}):common("Salvar")}</ActionButton>
+        {detectedNames.length>0&&<p className="notice warning" role="status">{common("Antes de salvar, confirme os participantes identificados ou escolha Ignorar nomes.")}</p>}
+        {missingManualName&&<p className="error" role="status">{common("Preencha o nome de todos os participantes adicionados.")}</p>}
+        {!hasWork&&<p className="notice warning" role="status">{common("Nenhum jogo ou comprovante disponível para salvar.")}</p>}
+        <ActionButton className="primary wide" type="submit" busy={saving} disabled={refreshingReview||(!detectedNames.length&&(!hasWork||!!plan.unavailable.length||missingManualName))}>{items.length?t(initialPoolId&&staged.length+plan.toLink.length>0?"confirmPoolGames":staged.length?"confirmGames":"saveReceipt", {count:staged.length+plan.toLink.length}):common("Salvar")}</ActionButton>
       </form>
       {reviewPool&&(!reviewPool.id||pools.some(p=>p.id===reviewPool.id))&&<PoolForm pool={pools.find(p=>p.id===reviewPool.id)} suggestedParticipants={reviewPool.names} close={()=>setReviewPool(null)} onSaved={id=>{setStaged(old=>old.map(g=>({...g,poolId:id,poolAllocation:undefined})));setDetectedNames([]);setTargetPool(id);}}/>}
       {confirmClose&&<Modal title={t("closeTitle")} size="compact" close={()=>setConfirmClose(false)}><p>{t("closeHint")}</p><div className="modal-actions"><button className="secondary" onClick={()=>setConfirmClose(false)}>{t("continue")}</button><button className="danger" onClick={close}>{t("close")}</button></div></Modal>}

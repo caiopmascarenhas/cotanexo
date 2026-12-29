@@ -496,5 +496,17 @@
   "Informe os valores da contribuição": "Enter contribution amounts",
   "{{count}} jogo(s) vinculado(s)": "{{count}} linked game(s)",
   "Reimporte o comprovante para restaurar o arquivo original.": "Reimport the receipt to restore the original file.",
-  "Comprovante": "Receipt"
+  "Comprovante": "Receipt",
+  "Sincronizando comprovantes e jogos…": "Synchronizing receipts and games…",
+  "Antes de salvar, confirme os participantes identificados ou escolha Ignorar nomes.": "Before saving, confirm the detected participants or choose Ignore names.",
+  "Atualizar revisão": "Refresh review",
+  "Preencha o nome de todos os participantes adicionados.": "Enter a name for every added participant.",
+  "Nenhum jogo ou comprovante disponível para salvar.": "No games or receipts available to save.",
+  "Meu perfil": "My profile",
+  "Informe seu apelido.": "Enter your nickname.",
+  "Seu apelido será utilizado nos jogos e bolões em que você participa como organizador.": "Your nickname will be used in games and pools where you participate as the organizer.",
+  "Salvar apelido": "Save nickname",
+  "Apelido atualizado.": "Nickname updated.",
+  "Apelido salvo na conta. Tente salvar novamente para atualizar os jogos e bolões.": "Nickname saved to your account. Try saving again to update games and pools.",
+  "Você": "You"
 }

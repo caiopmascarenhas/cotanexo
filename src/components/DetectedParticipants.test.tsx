@@ -11,6 +11,7 @@ describe("explicit participant review",()=>{
   expect(html).not.toContain("checked");
   expect(html).toContain("Usar selecionados");
   expect(html).toContain("Ignorar nomes");
+  expect(html).toContain("Antes de salvar, confirme os participantes identificados ou escolha Ignorar nomes.");
   expect(html).toMatch(/<button[^>]+disabled=""[^>]*>Usar selecionados/);
  });
 });

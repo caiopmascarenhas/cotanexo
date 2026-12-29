@@ -77,3 +77,26 @@ describe("vínculo de comprovantes existentes",()=>{
     expect(plan.files).toHaveLength(0);
   });
 });
+
+describe("reimportação após exclusão",()=>{
+ it("permite cadastrar novamente todas as linhas quando os jogos foram removidos, mesmo com o mesmo hash",()=>{
+  expect(reconcileReceipt(original,games).status).toBe("registered");
+  const reviewed=reconcileReceipt(original,[],false,"pool");
+  expect(reviewed.status).toBe("ready");
+  expect(reviewed.status==="ready"&&reviewed.parsed.rows).toHaveLength(34);
+  const staged=games.map(g=>({...g,id:"restored-"+g.id,poolId:"pool"}));
+  const plan=planReceiptImport([reviewed],{receipt:"saved"},staged,[],"pool");
+  expect(plan.addedValue).toBe(204);
+  expect(plan.files.map(f=>f.fingerprint)).toEqual([fp]);
+  expect(plan.toLink).toHaveLength(0);
+  let state=vault.reducer(undefined,hydrateSnapshot({version:1,pools:[destination],games:[],draws:[]}));
+  state=vault.reducer(state,importSnapshot({version:1,pools:[],games:staged,draws:[]}));
+  expect(groupGameReceipts(gameSelectors.selectAll(state))[0].games).toHaveLength(34);
+ });
+ it("permite restaurar apenas o arquivo que foi removido, sem duplicar os jogos existentes",()=>{
+  const item=reconcileReceipt(original,games.map(g=>({...g,poolId:"pool"})),false,"pool");
+  const plan=planReceiptImport([item],{},[],games.map(g=>({...g,poolId:"pool"})),"pool");
+  expect(plan.already).toHaveLength(34);expect(plan.files).toHaveLength(1);
+  expect(plan.addedValue).toBe(0);expect(plan.toLink).toHaveLength(0);
+ });
+});

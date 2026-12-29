@@ -35,7 +35,7 @@ export function PendingOverview({counts,checking,result,onGames,onPrizes,onPools
   </button>)}
  </div>;
 }
-export default function Insights({onGames,onPrizes,onPools,onCheck,syncing}:{onGames:()=>void;onPrizes:()=>void;onPools:()=>void;onCheck:()=>Promise<CheckResult|null>;syncing:boolean}){
+export default function Insights({onGames,onPrizes,onPools,onCheck,syncing,loading=false}:{onGames:()=>void;onPrizes:()=>void;onPools:()=>void;onCheck:()=>Promise<CheckResult|null>;syncing:boolean;loading?:boolean}){
   const {t}=useTranslation();
   const [open,setOpen]=useState(false),[checking,setChecking]=useState(false),[result,setResult]=useState<CheckResult|null|undefined>();
   const v=useAppSelector(s=>s.vault);
@@ -53,8 +53,8 @@ export default function Insights({onGames,onPrizes,onPools,onCheck,syncing}:{onG
   }
   const navigate=(action:()=>void)=>{setOpen(false);action();};
   return <section className="section smart-insights">
-    <div className="spread"><h2><Bell size={19}/> {t("Central de acompanhamento")}</h2><ActionButton className="secondary" onClick={()=>void check()} busy={syncing||checking}>{t("Conferir pendências")}</ActionButton></div>
-    <div className={"insight-content"+(syncing?" skeleton-mask":"")} aria-busy={syncing} inert={syncing}>
+    <div className="spread"><h2><Bell size={19}/> {t("Central de acompanhamento")}</h2><ActionButton className="secondary" onClick={()=>void check()} busy={!loading&&(syncing||checking)} disabled={loading}>{t("Conferir pendências")}</ActionButton></div>
+    <div className={"insight-content"+(syncing||loading?" skeleton-mask":"")} aria-busy={syncing||loading} inert={syncing||loading}>
       <div className="insight-grid">
         <button className="panel insight-action" onClick={onPrizes}><Trophy/><span><b>{winners.length}</b><small>{t("Prêmios sem resgate registrado")}</small></span></button>
         <button className="panel insight-action" onClick={onPools}><Wallet/><span><b>{owed}</b><small>{t("Contribuições pendentes")}</small></span></button>

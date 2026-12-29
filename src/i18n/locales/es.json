@@ -496,5 +496,17 @@
   "Informe os valores da contribuição": "Introduce los importes de contribución",
   "{{count}} jogo(s) vinculado(s)": "{{count}} juego(s) vinculado(s)",
   "Reimporte o comprovante para restaurar o arquivo original.": "Vuelve a importar el comprobante para restaurar el archivo original.",
-  "Comprovante": "Comprobante"
+  "Comprovante": "Comprobante",
+  "Sincronizando comprovantes e jogos…": "Sincronizando comprobantes y juegos…",
+  "Antes de salvar, confirme os participantes identificados ou escolha Ignorar nomes.": "Antes de guardar, confirma los participantes identificados o selecciona Ignorar nombres.",
+  "Atualizar revisão": "Actualizar revisión",
+  "Preencha o nome de todos os participantes adicionados.": "Introduce el nombre de todos los participantes añadidos.",
+  "Nenhum jogo ou comprovante disponível para salvar.": "No hay juegos ni comprobantes disponibles para guardar.",
+  "Meu perfil": "Mi perfil",
+  "Informe seu apelido.": "Introduce tu apodo.",
+  "Seu apelido será utilizado nos jogos e bolões em que você participa como organizador.": "Tu apodo se utilizará en los juegos y grupos donde participas como organizador.",
+  "Salvar apelido": "Guardar apodo",
+  "Apelido atualizado.": "Apodo actualizado.",
+  "Apelido salvo na conta. Tente salvar novamente para atualizar os jogos e bolões.": "Apodo guardado en tu cuenta. Intenta guardar de nuevo para actualizar juegos y grupos.",
+  "Você": "Tú"
 }

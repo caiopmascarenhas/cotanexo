@@ -54,7 +54,7 @@
   "registeredValue": "Value of new games",
   "linkWithoutDuplicates": "Existing games will be linked to the pool without creating duplicates.",
   "otherPoolGames": "{{count}} game(s) already belong to another pool and will not be moved. Unlink them before importing again.",
-  "changedGames": "Some games were changed or deleted in another session. Reopen the import.",
+  "changedGames": "Some games were changed or deleted. Refresh the review to check the affected receipts again.",
   "failedCount": "{{count}} file(s) could not be read.",
   "savePrivateCloud": "Keep receipts in my private cloud",
   "savePrivateCloudHint": "Download originals on other devices. These files are restricted to your account.",

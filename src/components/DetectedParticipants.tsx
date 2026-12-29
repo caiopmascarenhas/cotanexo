@@ -13,6 +13,7 @@ export default function DetectedParticipants({names,onUse,onIgnore,disabled=fals
  if(!candidates.length)return null;
  return <section className="game-card form" aria-label={t("Possíveis participantes identificados")}>
   <h3>{t("Possíveis participantes identificados")}</h3>
+  <p className="notice warning" role="status">{t("Antes de salvar, confirme os participantes identificados ou escolha Ignorar nomes.")}</p>
   <p>{t("Deseja usar os nomes encontrados? Confira a leitura e selecione quem deve participar. Nenhum convite será enviado automaticamente.")}</p>
   <label className="check-label"><input type="checkbox" disabled={disabled} checked={chosen.length===candidates.length} onChange={e=>setSelected(e.target.checked?candidates:[])}/>{t("Selecionar todos")}</label>
   <div className="cost-list">{candidates.slice((current-1)*10,current*10).map(name=><label className="check-label participant-editor detected-person" key={name}><input type="checkbox" checked={selected.includes(name)} disabled={disabled} onChange={e=>setSelected(old=>e.target.checked?[...old,name]:old.filter(n=>n!==name))}/>{name}</label>)}</div>

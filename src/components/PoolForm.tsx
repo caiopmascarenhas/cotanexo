@@ -6,6 +6,7 @@ import { formatMessage, type LocalizedMessage } from "../i18n/messages";
 import {useTranslation} from "react-i18next";
 import "../screens/Pools/Form/Form.i18n";
 import { useState } from "react";
+import {accountDisplayName} from "../domain/accountProfile";
 import { Trash2,UserRoundPlus } from "lucide-react";
 import { Modal } from "./Shared";
 import { Select } from "./Pickers";
@@ -61,7 +62,7 @@ export default function PoolForm({
   const equalCents=equalAmount.trim()===""?undefined:Math.round(Number(equalAmount)*100);
   const planned=contributionMode==="equal_split"?(equalCents??(participants.length?Math.round(linkedCost/participants.length):0))*participants.length:participants.reduce((sum,p)=>sum+(p.contributionWeight??0),0);
   const ownerId=account?"owner:"+account.user.id:undefined;
-  const ownerName=String(account?.user.user_metadata?.nickname||account?.user.user_metadata?.name||account?.user.email||"").slice(0,100);
+  const ownerName=accountDisplayName(account?.user,common("Você"));
   const addManual=()=>{if(busy||participants.length>=500)return;const p=newManualParticipant();setParticipants(old=>old.length>=500?old:[...old,p]);setNewManualId(p.id);};
   const remove=(id:string)=>{setParticipants(old=>old.filter(m=>m.id!==id));setPeople(old=>old.filter(p=>p.id!==id));};
   const add=(id:string,name:string)=>setParticipants(old=>old.some(p=>p.id===id)?old:[...old,{id,name,shares:1,contributionPaid:false}]);
@@ -153,7 +154,7 @@ export default function PoolForm({
         <section className="form participant-category">
         <ParticipantForm title={common("Amigos da sua lista")} people={people} onChange={setPeople} selectedIds={participants.map(p=>p.id)} showPayment={false}
           onToggle={(f,checked)=>{if(checked){add(f.id,f.nickname);setPeople(old=>[...old.filter(p=>p.id!==f.id),f]);}else remove(f.id);}}
-          beforeList={<><small>{common("Amigos selecionados recebem um convite para acessar o bolão.")}</small>{ownerId&&<div className="participant-editor friend-select"><label className="check-label"><input type="checkbox" checked={participants.some(p=>p.id===ownerId)} onChange={e=>e.target.checked?add(ownerId,ownerName):remove(ownerId)}/><span className="friends-info">{t("includeOrganizer")}</span></label>{participants.find(p=>p.id===ownerId)&&<div className="selected-member-fields">{details(participants.find(p=>p.id===ownerId)!)}</div>}</div>}</>}
+          beforeList={<><small>{common("Amigos selecionados recebem um convite para acessar o bolão.")}</small>{ownerId&&<div className="participant-editor friend-select"><label className="check-label"><input type="checkbox" checked={participants.some(p=>p.id===ownerId)} onChange={e=>e.target.checked?add(ownerId,ownerName):remove(ownerId)}/><span className="friends-info">{t("includeOrganizer")} · {ownerName}</span></label>{participants.find(p=>p.id===ownerId)&&<div className="selected-member-fields">{details(participants.find(p=>p.id===ownerId)!)}</div>}</div>}</>}
           selectedContent={memberId=>{const p=participants.find(m=>m.id===memberId);return p?details(p):null;}}
           unlistedContent={friendIds=>participants.filter(p=>!isManualParticipant(p)&&p.id!==ownerId&&!friendIds.includes(p.id)).map(p=><div className="participant-editor" key={p.id}><div className="spread"><b>{p.name}</b><button type="button" className="icon-btn" disabled={busy} aria-label={t("label11")+p.name} onClick={()=>remove(p.id)}><Trash2 size={17}/></button></div>{details(p)}</div>)}
         /></section>

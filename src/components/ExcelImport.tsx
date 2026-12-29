@@ -73,6 +73,7 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
   const [name,setName]=useState("");
   const [people,setPeople]=useState<Participant[]>([]);
   const [detectedNames,setDetectedNames]=useState<string[]>([]);
+  const detectedReviewRef=useRef<HTMLDivElement>(null);
   const [reviewPool,setReviewPool]=useState<{id:string;names:string[]}|null>(null);
   
   const [contributionMode,setContributionMode]=useState<"equal_split"|"shares"|"custom_split">("equal_split");
@@ -125,7 +126,7 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
         const files=Array.from(e.target.files??[]);e.target.value="";if(!files.length)return;
         if(files.length>20){setError({key:"limit",ns:"screens.games.importExcel"});return;}
         setImportVersion(v=>v+1);
-        void run(async()=>{const seen=new Set(allowReimport?[]:games.flatMap(g=>g.sourceFingerprint?[g.sourceFingerprint]:[]));const unique:File[]=[];fileMap.current.clear();let duplicates=0;
+        void run(async()=>{if(account&&!await account.refresh())throw Error(common("Não foi possível consultar a nuvem."));const syncedGames=gameSelectors.selectAll(store.getState().vault);const seen=new Set(allowReimport?[]:syncedGames.flatMap(g=>g.sourceFingerprint?[g.sourceFingerprint]:[]));const unique:File[]=[];fileMap.current.clear();let duplicates=0;
           for(const file of files){if(file.size>10*1024*1024){unique.push(file);continue;}const fp=await fileFingerprint(file);if(seen.has(fp)){duplicates++;continue;}seen.add(fp);fileMap.current.set(fp,file);unique.push(file);}
           setFileDuplicates(duplicates);
           const batch=unique.length?await readExcel(unique):{rows:[],participants:[],name:""};setRows(batch.rows);setExcluded([]);setPage(1);setEditing(null);setName(batch.name);setPeople([]);setDetectedNames(uniqueParticipantNames(batch.participants));setContributionMode("equal_split");setContributions({});setEqualAmount("");setCost("");setCostType("unit");setPurchaseDate("");setManualDate("");
@@ -154,10 +155,10 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
         <label>{t("pool")}<Select value={pool} disabled={busy} onChange={e=>setPool(e.target.value)}>
           <option value="">{t("individual")}</option><option value={NEW_POOL}>{t("newPool")}</option>{pools.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
         </Select></label>
-        {!!detectedNames.length&&<DetectedParticipants key={importVersion} names={detectedNames} disabled={busy||saveBusy} onIgnore={()=>setDetectedNames([])} onUse={names=>{
+        {!!detectedNames.length&&<div ref={detectedReviewRef} tabIndex={-1}><DetectedParticipants key={importVersion} names={detectedNames} disabled={busy||saveBusy} onIgnore={()=>setDetectedNames([])} onUse={names=>{
           if(pool&&pool!==NEW_POOL){setReviewPool({id:pool,names});return;}
           setPool(NEW_POOL);setPeople(old=>[...old,...uniqueParticipantNames(names,old.map(p=>p.name)).slice(0,500-old.length).map(newPerson)]);setDetectedNames([]);
-        }}/>}
+        }}/></div>}
         {pool===NEW_POOL&&<section className="game-card form">
           <h3>{t("newPool")}</h3>
           <label>{t("poolName")}<input maxLength={120} value={name} onChange={e=>setName(e.target.value)}/></label>
@@ -194,7 +195,9 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
           </>}
         </article>)}
         <Pagination page={current} total={rows.length} size={12} onChange={setPage}/>
-        <ActionButton className="primary wide" busy={saveBusy} disabled={busy||!!detectedNames.length||contestConflict||!selected.length||!!invalid.length||totalError||(pool===NEW_POOL&&(!parsedPool.success||customInvalid||invalidEqual))} onClick={async()=>{
+        {!!detectedNames.length&&<p className="notice warning" role="status">{common("Antes de salvar, confirme os participantes identificados ou escolha Ignorar nomes.")}</p>}
+        <ActionButton className="primary wide" busy={saveBusy} disabled={busy||(!detectedNames.length&&(contestConflict||!selected.length||!!invalid.length||totalError||(pool===NEW_POOL&&(!parsedPool.success||customInvalid||invalidEqual))))} onClick={async()=>{
+          if(detectedNames.length){detectedReviewRef.current?.scrollIntoView({block:"start",behavior:"smooth"});detectedReviewRef.current?.focus({preventScroll:true});return;}
           if(saveBusy)return;setSaveBusy(true);setError(null);try{
           const fresh=pool===NEW_POOL&&parsedPool.success?{...parsedPool.data,id:newPoolId.current}:undefined;
           const poolId=fresh?.id||(pool&&pool!==NEW_POOL?pool:undefined);

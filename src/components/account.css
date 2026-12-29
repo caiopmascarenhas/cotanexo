@@ -50,3 +50,7 @@
 
 .account-loading{color:#70ad58}
 .account-loading > svg{animation:auth-spin .8s linear infinite}
+
+.profile-settings { margin:0 0 6px; padding:16px; border:1px solid var(--line); border-radius:14px; min-width:0; }
+.profile-settings h3{margin:0}
+.profile-email{display:grid;gap:4px;overflow-wrap:anywhere}

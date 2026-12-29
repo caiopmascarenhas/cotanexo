@@ -21,7 +21,7 @@ export async function reconcileDraft(io:SyncIO,remote:CloudBackup|null):Promise<
   else io.status("saved");
   return true;
  }
- if(previous.revision===revision){
+ if(previous.revision===revision&&(!previous.base||snapshotsEqual(previous.base,cloud))){
   if(!previous.base)io.update({...previous,base:cloud});
   return true;
  }
@@ -55,7 +55,7 @@ export async function synchronizeVault(io:SyncIO,pull:boolean):Promise<boolean>{
    }catch{
     const actual=await io.read();
     if(!io.active())return false;
-    if((actual?.revision??null)===revision){io.status("error");return false;}
+    if((actual?.revision??null)===revision&&snapshotsEqual(draft.base??EMPTY_SNAPSHOT,actual?.snapshot??EMPTY_SNAPSHOT)){io.status("error");return false;}
     if(!await reconcileDraft(io,actual))return false;
     if(!io.getDraft().dirty)return true;
    }

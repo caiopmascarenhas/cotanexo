@@ -54,7 +54,7 @@
   "registeredValue": "Importe de los juegos nuevos",
   "linkWithoutDuplicates": "Los juegos existentes se vincularán al grupo sin crear duplicados.",
   "otherPoolGames": "{{count}} juego(s) ya pertenece(n) a otro grupo y no se moverá(n). Desvincúlalos antes de importar de nuevo.",
-  "changedGames": "Algunos juegos se modificaron o eliminaron en otra sesión. Vuelve a abrir la importación.",
+  "changedGames": "Algunos juegos fueron modificados o eliminados. Actualiza la revisión para comprobar nuevamente los archivos afectados.",
   "failedCount": "No se pudieron leer {{count}} archivo(s).",
   "savePrivateCloud": "Guardar comprobantes en mi nube privada",
   "savePrivateCloudHint": "Descarga los originales en otros dispositivos. Los archivos están restringidos a tu cuenta.",

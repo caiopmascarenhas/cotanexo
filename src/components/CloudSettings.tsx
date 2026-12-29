@@ -9,6 +9,7 @@ import {uploadCloudFiles,downloadCloudFiles} from "../services/cloudVault";
 import {Skeleton} from "./Skeleton/Skeleton";
 import {ActionButton} from "./Feedback/Feedback";
 import {Modal} from "./Shared";
+import ProfileSettings from "./ProfileSettings";
 const states={loading:"Aguarde…",saved:"Sincronizado com a nuvem",pending:"Salvando alterações…",error:"Sincronização indisponível. Tente novamente.",conflict:"Outra sessão alterou os registros. Seu rascunho foi preservado."};
 export default function CloudSettings({visible}:{visible:boolean}){
  const {t}=useTranslation(),account=useAccount();
@@ -34,7 +35,7 @@ export default function CloudSettings({visible}:{visible:boolean}){
   }catch{setMessage(t("Não foi possível concluir. Confira os dados e tente novamente."));}finally{setBusy(null);}
  }
  return <section className="panel settings cloud-settings"><h2><Cloud size={19}/> {t("Conta e nuvem")}</h2>
- <div className="notice account-status">{user.email}</div><p role="status" aria-busy={busy==="sync"}>{busy==="sync"?<Skeleton width="60%" height={16}/>:t(states[status])}</p>
+ <ProfileSettings/><p role="status" aria-busy={busy==="sync"}>{busy==="sync"?<Skeleton width="60%" height={16}/>:t(states[status])}</p>
  {account.recovery&&<ActionButton className="secondary" onClick={()=>void account.downloadRecovery()}><Download size={17}/>{t("Baixar alterações preservadas")}</ActionButton>}
  {status==="conflict"&&<><button className="secondary" onClick={()=>downloadBlob(new Blob([JSON.stringify(currentSnapshot(),null,2)],{type:"application/json"}),"cotanexo-rascunho.json")}>{t("Baixar rascunho local")}</button><button className="secondary" onClick={()=>setResolve(true)}>{t("Usar versão da nuvem")}</button></>}
  <ActionButton className="primary wide" busy={busy==="sync"} disabled={!!busy} onClick={()=>void run("sync")}><RefreshCw size={18}/>{t("Sincronizar agora")}</ActionButton>

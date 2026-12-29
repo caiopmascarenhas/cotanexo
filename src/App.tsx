@@ -451,7 +451,7 @@ export default function App({loading=false}:{loading?:boolean}) {
           {inviteWarning.length>0&&<div className="notice warning" role="alert">{t("Não foi possível concluir. Confira os dados e tente novamente.")} {inviteWarning.join(", ")} <button className="text-btn" onClick={()=>setInviteWarning([])}>{t("Fechar")}</button></div>}
           {account&&(account.status==="error"||account.status==="conflict")&&<div className="notice warning account-sync-notice" role="status"><span>{t(account.status==="conflict"?"Não foi possível guardar uma cópia do rascunho. Exporte-o antes de continuar.":"Sincronização indisponível. Tente novamente.")}</span><ActionButton className="secondary" busy={accountSync} onClick={()=>void syncAccount()}><RefreshCw size={16}/>{t("Sincronizar agora")}</ActionButton><button className="text-btn" onClick={()=>go("settings")}>{t("Configurações")}</button></div>}
           {account?.recovery&&account.status!=="conflict"&&!loading&&!recoveryDismissed&&<div className="notice account-sync-notice" role="status"><span>{t("Alterações de outra sessão foram reconciliadas. Uma cópia local está disponível.")}</span><button className="text-btn" onClick={()=>void account.downloadRecovery()}>{t("Baixar alterações preservadas")}</button><button className="icon-btn" title={t("Fechar")} aria-label={t("Fechar")} onClick={()=>setRecoveryDismissed(true)}><X size={16}/></button></div>}
-          {v.storageError && (
+          {!loading&&v.storageError && (
             <div className="notice warning">
               {t("Armazenamento indisponível ou cheio. Exporte um backup antes de sair.")}
             </div>
@@ -464,7 +464,7 @@ export default function App({loading=false}:{loading?:boolean}) {
               </button>
             </div>
           )}
-          {page === "home" && <><Home loading={loading} hasGames={loading||!!games.length} recentGames={loading?Array.from({length:2},(_,i)=><GameCardSkeleton key={i}/>):records.slice(0,4).map(renderGame)} stats={stats} onCreate={()=>setForm(true)} onResults={()=>go("results")} onGames={()=>go("games")}/><Insights onGames={()=>{go("games");setFilter("needs-review");}} onPrizes={()=>go("prizes")} onPools={()=>go("pools")} onCheck={()=>syncAll(true,false)} syncing={sync||loading}/></> }
+          {page === "home" && <><Home loading={loading} hasGames={loading||!!games.length} recentGames={loading?Array.from({length:2},(_,i)=><GameCardSkeleton key={i}/>):records.slice(0,4).map(renderGame)} stats={stats} onCreate={()=>setForm(true)} onResults={()=>go("results")} onGames={()=>go("games")}/><Insights onGames={()=>{go("games");setFilter("needs-review");}} onPrizes={()=>go("prizes")} onPools={()=>go("pools")} onCheck={()=>syncAll(true,false)} syncing={sync} loading={loading}/></> }
           {(page === "games" || page === "prizes") && (
             <>
               <div className="page-head">
