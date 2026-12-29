@@ -159,7 +159,7 @@ input[type="date"]::-webkit-date-and-time-value {
 
 /* Shared page rhythm: one spacing owner for adjacent page sections. */
 .content{--page-gap:24px;--card-gap:16px;display:flex;flex-direction:column;gap:var(--page-gap);min-width:0}
-.content > :is(.page-head,.stats,.section,.notice,footer){margin-block:0}
+.content > :is(.page-head,.stats,.section,.notice,footer,.panel.settings){margin-block:0}
 .content > .page-head + .panel{margin-top:0}
 .content .section{display:grid;gap:var(--card-gap);min-width:0}
 .content .section > .spread{margin-bottom:0;flex-wrap:wrap;row-gap:12px}

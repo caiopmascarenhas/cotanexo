@@ -17,7 +17,6 @@ import {
   Plus,
   ShieldCheck,
   ArrowDownToLine,
-  Upload,
   Search,
   Trash2,
   Pencil,
@@ -64,6 +63,7 @@ import {actInvite,type Target} from "./services/invitations";
 import {ItemParticipants,useMemberships,type ParticipantRemoval} from "./components/ItemParticipants";
 import CloudSettings from "./components/CloudSettings";
 import ArchiveSettings from "./components/ArchiveSettings";
+import BackupSettings from "./components/BackupSettings";
 import InstallSettings from "./components/InstallSettings";
 import {syncResults} from "./app/syncResults";
 import {claimDeadline,needsGameReview} from "./domain/synchronization";
@@ -573,23 +573,7 @@ export default function App({loading=false}:{loading?:boolean}) {
               <section className="panel settings"><h2>{t("Notificações")}</h2><p>{t("Receba avisos de novos resultados enquanto o aplicativo estiver aberto.")}</p><button className="secondary" onClick={()=>{if(typeof Notification!=="undefined")void Notification.requestPermission().then(p=>setMessage([{key:p==="granted"?"Notificações autorizadas.":"Notificações não autorizadas."}]));else setMessage([{key:"Notificações indisponíveis neste dispositivo."}]);}}>{t("Ativar notificações")}</button></section>
               <ArchiveSettings/>
               <InstallSettings/>
-              <section className="panel settings">
-                <h2>{t("Backup dos dados")}</h2>
-                <p>
-                  {t("Os registros são sincronizados com sua conta. Você também pode exportar uma cópia de segurança. O backup não contém os arquivos originais.")}
-                </p>
-                <button className="secondary" onClick={backup}>
-                  <ArrowDownToLine size={19} />{" "}{t("Exportar backup")}
-                </button>
-                <label className="secondary file-btn">
-                  <Upload size={19} />{" "}{t("Importar backup")}
-                  <input
-                    type="file"
-                    accept="application/json,.json"
-                    onChange={(e) => void restore(e.target.files?.[0])}
-                  />
-                </label>
-              </section>
+              <BackupSettings backup={backup} restore={restore}/>
               <CleanupSettings backup={backup} onDeleted={count=>setMessage([{key:"{{count}} jogo(s) excluído(s) do dispositivo.",count}])}/>
               <section className="panel settings">
                 <h2>{t("Privacidade")}</h2>
