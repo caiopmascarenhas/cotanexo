@@ -1,3 +1,4 @@
+import {MemberStatus} from "./MemberStatus";
 import {ItemParticipants,invitesFor,type Memberships,type ParticipantRemoval} from "./ItemParticipants";
 import type {Target} from "../services/invitations";
 import {ActionButton,PaymentSwitch} from "./Feedback/Feedback";
@@ -388,7 +389,7 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,o
                         </span>
                         <span>
                           <b>{p.name}</b>
-                          {(()=>{const email=memberships.friends.find(f=>f.id===p.id)?.email.toLowerCase();const invite=invitesFor(memberships.items,{kind:"pool",id:pool.id}).find(i=>i.recipient_email.toLowerCase()===email);return invite?<span className={"status "+(invite.status==="accepted"?"won":"pending")}>{t(invite.status==="accepted"?"Aceito":"Pendente")}</span>:null;})()}
+                          {(()=>{const email=memberships.friends.find(f=>f.id===p.id)?.email.toLowerCase();const invite=invitesFor(memberships.items,{kind:"pool",id:pool.id}).find(i=>i.recipient_email.toLowerCase()===email);return <MemberStatus paid={p.contributionPaid} status={invite?.status}/>;})()}
                           <PaymentSwitch checked={p.contributionPaid} disabled={memberBusy} label={t("Pagamento confirmado")} onChange={paid=>void changeMembers(p.id,paid)}/>
                           <button type="button" className="text-btn friend-remove" disabled={memberBusy} onClick={()=>{setMemberRemove(p.id);setMemberError(false);}}><Trash2 size={14}/>{t("Remover participante")}</button>
                         </span>

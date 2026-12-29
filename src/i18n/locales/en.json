@@ -394,5 +394,9 @@
   "Baixar alterações preservadas": "Download preserved changes",
   "Adicionar": "Add",
   "Nenhum convidado adicional.": "No additional guests.",
-  "Este registro foi alterado em outra sessão. Reabra a edição para continuar.": "This record was changed in another session. Reopen the editor to continue."
+  "Este registro foi alterado em outra sessão. Reabra a edição para continuar.": "This record was changed in another session. Reopen the editor to continue.",
+  "Pagamento pendente": "Payment pending",
+  "Convite aguardando aceite": "Invitation awaiting acceptance",
+  "Convite aceito": "Invitation accepted",
+  "Convite recusado": "Invitation declined"
 }

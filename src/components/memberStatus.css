@@ -1,0 +1,7 @@
+.member-status-summary{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;min-width:0}
+.payment-status{display:inline-flex;align-items:center;justify-content:center;gap:5px;font-weight:650;white-space:normal;line-height:1.3;width:fit-content}
+.payment-status svg{flex:none}
+.member-invite-status{font-size:12px;color:var(--muted);line-height:1.35;overflow-wrap:anywhere}
+.item-participant-info .member-status-summary{margin-top:2px}
+[data-theme=dark] .payment-status.won{background:#204a35;color:#b0e8c1}
+[data-theme=dark] .payment-status.pending{background:#493d24;color:#f5d48e}

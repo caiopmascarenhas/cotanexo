@@ -5,6 +5,7 @@ import {listOwnedActiveInvites,INVITATIONS_CHANGED,type Invite,type Target} from
 import {listFriends,type Friend} from "../services/friends";
 import type {Pool} from "../domain/pools";
 import {ActionButton} from "./Feedback/Feedback";
+import {MemberStatus} from "./MemberStatus";
 import {Skeleton} from "./Skeleton/Skeleton";
 import "./itemParticipants.css";
 
@@ -47,9 +48,9 @@ export function ItemParticipants({target,memberships,onAdd,onRemove,pool,showPoo
   {!items.length&&!local.length&&!memberships.failed&&!memberships.loading&&<small className="muted">{t(excludePoolMembers?"Nenhum convidado adicional.":"Nenhum participante vinculado.")}</small>}
   {items.map(i=><div className={"item-participant-row"+(memberships.loading?" skeleton-mask":"")} key={i.id} inert={memberships.loading} aria-busy={memberships.loading}>
    <span className="item-participant-avatar" aria-hidden="true">{(i.recipient_nickname||i.recipient_email).slice(0,2).toUpperCase()}</span>
-   <div className="item-participant-info"><b>{i.recipient_nickname||i.recipient_email}</b>{i.recipient_nickname&&<small>{i.recipient_email}</small>}<div className="item-participant-status"><span className={"status "+(i.status==="accepted"?"won":"pending")}>{t(i.status==="accepted"?"Aceito":"Pendente")}</span><small>{t(i.paid?"Pagamento confirmado":"Pagamento não confirmado")}</small></div></div>
+   <div className="item-participant-info"><b>{i.recipient_nickname||i.recipient_email}</b>{i.recipient_nickname&&<small>{i.recipient_email}</small>}<MemberStatus paid={i.paid} status={i.status}/></div>
    <button type="button" className="icon-btn member-remove" title={t("Remover participante")} aria-label={t("Remover participante")+": "+(i.recipient_nickname||i.recipient_email)} onClick={()=>onRemove({target,name:i.recipient_nickname||i.recipient_email,inviteId:i.id})}><Trash2 size={17}/></button>
   </div>)}</>}
-  {local.map(p=><div key={p.id} className="item-participant-row"><span className="item-participant-avatar">{p.name.slice(0,2).toUpperCase()}</span><div className="item-participant-info"><b>{p.name}</b><small>{t(p.contributionPaid?"Pagamento confirmado":"Pagamento não confirmado")}</small></div><button className="icon-btn member-remove" type="button" aria-label={t("Remover do bolão")+": "+p.name} title={t("Remover do bolão")} onClick={()=>onRemove({target:{kind:"pool",id:pool!.id},name:p.name,memberId:p.id})}><Trash2 size={17}/></button></div>)}
+  {local.map(p=><div key={p.id} className="item-participant-row"><span className="item-participant-avatar">{p.name.slice(0,2).toUpperCase()}</span><div className="item-participant-info"><b>{p.name}</b><MemberStatus paid={p.contributionPaid} status={invitesFor(memberships.items,target).find(i=>i.recipient_email.toLowerCase()===memberships.friends.find(f=>f.id===p.id)?.email.toLowerCase())?.status}/></div><button className="icon-btn member-remove" type="button" aria-label={t("Remover do bolão")+": "+p.name} title={t("Remover do bolão")} onClick={()=>onRemove({target:{kind:"pool",id:pool!.id},name:p.name,memberId:p.id})}><Trash2 size={17}/></button></div>)}
  </section>;
 }
