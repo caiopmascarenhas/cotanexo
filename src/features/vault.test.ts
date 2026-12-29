@@ -99,6 +99,20 @@ describe("persistência de bolões", () => {
       store.dispatch(deleteGame(keep.id));
     }
   });
+  it("exclui todos os jogos de um bolão sem alterar participantes, pagamentos ou jogos de fora",async()=>{
+    const other={...game,id:"outside"};
+    const paid={...p,participants:[{...p.participants[0],contributionPaid:true}],transactions:[{id:"transaction",participantId:"p",participantName:"Teste",kind:"contribution" as const,amountCents:600,date:"2026-12-28",note:""}]};
+    try{
+      store.dispatch(savePool(paid));
+      store.dispatch(saveGame({...game,poolId:p.id}));
+      store.dispatch(saveGame({...game,id:"another",poolId:p.id}));
+      store.dispatch(saveGame(other));
+      store.dispatch(deleteGames([game.id,"another"]));
+      const snap=await savedSnapshot();
+      expect(snap.games).toEqual([other]);
+      expect(snap.pools).toEqual([paid]);
+    }finally{store.dispatch(deleteGames(["another","outside"]));}
+  });
   it("persiste a divisão antiga no comprovante quando o modo do bolão muda",async()=>{
     const original={...p,contributionMode:"equal_split" as const,totalShares:1};
     store.dispatch(savePool(original));

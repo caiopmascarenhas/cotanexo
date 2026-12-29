@@ -440,5 +440,14 @@
   "Revisar importação": "Revisar importação",
   "Bolão dos participantes identificados": "Bolão dos participantes identificados",
   "Criar novo bolão": "Criar novo bolão",
-  "Ao usar os nomes, todos os jogos desta importação serão vinculados ao bolão escolhido.": "Ao usar os nomes, todos os jogos desta importação serão vinculados ao bolão escolhido."
+  "Ao usar os nomes, todos os jogos desta importação serão vinculados ao bolão escolhido.": "Ao usar os nomes, todos os jogos desta importação serão vinculados ao bolão escolhido.",
+  "Excluir jogos": "Excluir jogos",
+  "Excluir jogos do bolão": "Excluir jogos do bolão",
+  "Selecione um ou mais jogos. Para apagar todos, marque a opção abaixo.": "Selecione um ou mais jogos. Para apagar todos, marque a opção abaixo.",
+  "Selecionar jogo {{number}}": "Selecionar jogo {{number}}",
+  "Os jogos selecionados serão excluídos também de Meus jogos e deixarão de ser compartilhados. Esta ação não pode ser desfeita sem um backup.": "Os jogos selecionados serão excluídos também de Meus jogos e deixarão de ser compartilhados. Esta ação não pode ser desfeita sem um backup.",
+  "O bolão, seus participantes, pagamentos registrados e comprovantes originais serão preservados.": "O bolão, seus participantes, pagamentos registrados e comprovantes originais serão preservados.",
+  "O bolão não está mais disponível. Feche e atualize a lista.": "O bolão não está mais disponível. Feche e atualize a lista.",
+  "Não foi possível confirmar a exclusão. Tente novamente para sincronizar.": "Não foi possível confirmar a exclusão. Tente novamente para sincronizar.",
+  "{{count}} jogo(s) excluído(s) do bolão.": "{{count}} jogo(s) excluído(s) do bolão."
 }

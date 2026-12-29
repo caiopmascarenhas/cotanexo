@@ -26,6 +26,7 @@ type ModalProps = {
   size?: "standard" | "wide" | "compact";
   expanded?: boolean;
   scrollResetKey?: number;
+  closeDisabled?: boolean;
 };
 
 const Modal: FC<ModalProps> = ({
@@ -35,6 +36,7 @@ const Modal: FC<ModalProps> = ({
   size = "standard",
   expanded = false,
   scrollResetKey,
+  closeDisabled = false,
 }) => {
   const {t}=useTranslation("components.modal");
   const titleId = useId();
@@ -43,13 +45,15 @@ const Modal: FC<ModalProps> = ({
   const bodyRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef(close);
+  const closeDisabledRef = useRef(closeDisabled);
   const pointerOnBackdrop = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [closing, setClosing] = useState(false);
 
   useLayoutEffect(() => {
     closeRef.current = close;
-  }, [close]);
+    closeDisabledRef.current = closeDisabled;
+  }, [close,closeDisabled]);
 
   const syncViewport = useCallback(() => {
     const layer = layerRef.current;
@@ -70,7 +74,7 @@ const Modal: FC<ModalProps> = ({
   }, [expanded, scrollResetKey, syncViewport]);
 
   const requestClose = useCallback(() => {
-    if (timer.current !== null) return;
+    if (timer.current !== null || closeDisabledRef.current) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       closeRef.current();
       return;
@@ -160,7 +164,7 @@ const Modal: FC<ModalProps> = ({
         <header className="modal-header" style={{position:"relative"}}>
           <span className="modal-handle" aria-hidden="true" />
           <h2 id={titleId} style={{textAlign:"center",width:"100%",paddingInline:44,boxSizing:"border-box"}}>{title}</h2>
-          <button ref={closeButtonRef} type="button" className="modal-close icon-btn" style={{position:"absolute",right:16,top:"50%",transform:"translateY(-50%)"}} aria-label={t("close")} onClick={requestClose}>
+          <button ref={closeButtonRef} type="button" disabled={closeDisabled} className="modal-close icon-btn" style={{position:"absolute",right:16,top:"50%",transform:"translateY(-50%)"}} aria-label={t("close")} onClick={requestClose}>
             <CircleX size={22} aria-hidden="true" />
           </button>
         </header>

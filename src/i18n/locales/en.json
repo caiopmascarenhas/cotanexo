@@ -440,5 +440,14 @@
   "Revisar importação": "Review import",
   "Bolão dos participantes identificados": "Pool for identified participants",
   "Criar novo bolão": "Create new pool",
-  "Ao usar os nomes, todos os jogos desta importação serão vinculados ao bolão escolhido.": "Using the names will link all games from this import to the chosen pool."
+  "Ao usar os nomes, todos os jogos desta importação serão vinculados ao bolão escolhido.": "Using the names will link all games from this import to the chosen pool.",
+  "Excluir jogos": "Delete games",
+  "Excluir jogos do bolão": "Delete pool games",
+  "Selecione um ou mais jogos. Para apagar todos, marque a opção abaixo.": "Select one or more games. To delete all games, select the option below.",
+  "Selecionar jogo {{number}}": "Select game {{number}}",
+  "Os jogos selecionados serão excluídos também de Meus jogos e deixarão de ser compartilhados. Esta ação não pode ser desfeita sem um backup.": "The selected games will also be deleted from My games and will no longer be shared. This action cannot be undone without a backup.",
+  "O bolão, seus participantes, pagamentos registrados e comprovantes originais serão preservados.": "The pool, its participants, recorded payments and original receipts will be preserved.",
+  "O bolão não está mais disponível. Feche e atualize a lista.": "The pool is no longer available. Close and refresh the list.",
+  "Não foi possível confirmar a exclusão. Tente novamente para sincronizar.": "Could not confirm deletion. Try again to synchronize.",
+  "{{count}} jogo(s) excluído(s) do bolão.": "{{count}} game(s) deleted from the pool."
 }

@@ -440,5 +440,14 @@
   "Revisar importação": "Revisar importación",
   "Bolão dos participantes identificados": "Grupo de los participantes identificados",
   "Criar novo bolão": "Crear nuevo grupo",
-  "Ao usar os nomes, todos os jogos desta importação serão vinculados ao bolão escolhido.": "Al usar los nombres, todas las apuestas de esta importación se vincularán al grupo elegido."
+  "Ao usar os nomes, todos os jogos desta importação serão vinculados ao bolão escolhido.": "Al usar los nombres, todas las apuestas de esta importación se vincularán al grupo elegido.",
+  "Excluir jogos": "Eliminar apuestas",
+  "Excluir jogos do bolão": "Eliminar apuestas del grupo",
+  "Selecione um ou mais jogos. Para apagar todos, marque a opção abaixo.": "Seleccione una o más apuestas. Para eliminarlas todas, marque la opción de abajo.",
+  "Selecionar jogo {{number}}": "Seleccionar apuesta {{number}}",
+  "Os jogos selecionados serão excluídos também de Meus jogos e deixarão de ser compartilhados. Esta ação não pode ser desfeita sem um backup.": "Las apuestas seleccionadas también se eliminarán de Mis apuestas y dejarán de compartirse. Esta acción no se puede deshacer sin una copia de seguridad.",
+  "O bolão, seus participantes, pagamentos registrados e comprovantes originais serão preservados.": "El grupo, sus participantes, los pagos registrados y los comprobantes originales se conservarán.",
+  "O bolão não está mais disponível. Feche e atualize a lista.": "El grupo ya no está disponible. Cierre y actualice la lista.",
+  "Não foi possível confirmar a exclusão. Tente novamente para sincronizar.": "No se pudo confirmar la eliminación. Inténtelo de nuevo para sincronizar.",
+  "{{count}} jogo(s) excluído(s) do bolão.": "{{count}} apuesta(s) eliminada(s) del grupo."
 }
