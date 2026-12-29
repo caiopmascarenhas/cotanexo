@@ -72,7 +72,8 @@ import {canonical} from "./services/vaultMerge";
 import {gameWritesConfirmed} from "./services/gameWrites";
 import {syncResults} from "./app/syncResults";
 import {claimDeadline,needsGameReview} from "./domain/synchronization";
-import {getArchivedFile,downloadBlob} from "./services/localVault";
+import {downloadBlob} from "./services/localVault";
+import {getReceiptFile} from "./services/cloudVault";
 import "./components/smart.css";
 import CleanupSettings from "./components/Cleanup/CleanupSettings";
 import {ActionButton} from "./components/Feedback/Feedback";
@@ -215,7 +216,7 @@ export default function App({loading=false}:{loading?:boolean}) {
   };
   async function downloadReceipt(g:Game){
     setDownloading(g.id);
-    try{const f=await getArchivedFile(g.sourceFingerprint!);if(!f)throw Error();downloadBlob(f.blob,f.name);}
+    try{const f=await getReceiptFile(g.sourceFingerprint!,g.sourceName||"",account?.user.id);downloadBlob(f.blob,f.name);}
     catch{setMessage([{key:"Arquivo original indisponível neste dispositivo."}]);}finally{setDownloading(null);}
   }
   async function syncAll(manual=true,reportGlobal=true) {

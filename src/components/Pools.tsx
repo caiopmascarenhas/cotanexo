@@ -43,6 +43,7 @@ import PoolGameCosts from "./PoolGameCosts";
 import PoolGameRemoval from "./PoolGameRemoval";
 import DeletePool from "./DeletePool";
 import PoolLinks from "./PoolLinks";
+import PoolReceipts from "./PoolReceipts";
 import PoolLedger from "./PoolLedger";
 import {syncResults} from "../app/syncResults";
 
@@ -462,7 +463,7 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onManageP
             <div className="spread">
               <div>
                 <h2>{t("Jogos do bolão")}</h2>
-                <p>{t("{{count}} comprovante(s) vinculado(s)",{count:stats.linked.length})}</p>
+                <p>{t("{{count}} jogo(s) vinculado(s)",{count:stats.linked.length})}</p>
               </div>
               <div className="pool-actions">
                 <button className="secondary" disabled={!stats.linked.length} onClick={()=>setCostsOpen(true)}><Pencil size={17}/>{t("Alterar valores")}</button>
@@ -486,6 +487,7 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onManageP
                 {message.map(m=>t(m.key,{count:m.count})).join(" ")}
               </div>
             )}
+            <PoolReceipts games={stats.linked}/>
             <div className="game-grid pool-game-grid">
               {stats.assessments
                 .slice(

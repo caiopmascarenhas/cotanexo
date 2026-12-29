@@ -54,7 +54,7 @@ describe("reimportação de comprovantes", () => {
     id:"ocr", status:"ready", name:"long.pdf", source:"pdf", fingerprint:fp, raw:"",
     parsed:{mode:"megasena",contest:"1234",rows,expectedRows:34,unitCost:"6"},
   };
-  const games = rows.map(row=>({
+  const games = rows.map((row,i)=>({id:String(i),
     mode:"megasena" as const, contest:1234, numbers:row.split(" ").map(Number), sourceFingerprint:fp,
   }));
   it("informa que os 34 jogos já estão registrados, sem colocá-los novamente na fila", () => {

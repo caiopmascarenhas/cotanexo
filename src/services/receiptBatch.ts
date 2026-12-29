@@ -13,11 +13,13 @@ type ReceiptBase = {
   source: Game["source"];
   fingerprint?: string;
 };
+export type ReceiptMatch = { id: string; signature: string; fingerprint: string };
 export type ReadyReceipt = ReceiptBase & {
   status: "ready";
   raw: string;
   parsed: ParsedReceipt;
   alreadyRegistered?: number;
+  matches?: ReceiptMatch[];
 };
 export type RegisteredReceipt = Omit<ReadyReceipt, "status" | "alreadyRegistered"> & {
   status: "registered";
@@ -76,33 +78,40 @@ export function nextReceipt(
 // the saved games of the same receipt, preserving repeated combinations.
 export function reconcileReceipt(
   item: ReceiptReview,
-  games: readonly Pick<Game, "sourceFingerprint" | "mode" | "contest" | "numbers">[],
+  games: readonly Pick<Game, "id" | "poolId" | "sourceFingerprint" | "mode" | "contest" | "numbers">[],
   allowReimport = false,
+  targetPoolId?: string,
 ): ReceiptReview {
   if (allowReimport || item.status !== "ready" || !item.fingerprint ||
       !item.parsed.contest || !item.parsed.rows.length) return item;
-  const counts = new Map<string, number>();
-  for (const game of games) {
+  const matches: ReceiptMatch[] = [];
+  const candidates = new Map<string, ReceiptMatch[]>();
+  // Prefer the requested pool, then individual games. Never move games
+  // from another pool just because their receipt was selected again.
+  const rank = (game: {poolId?:string}) => targetPoolId && game.poolId === targetPoolId ? 0 : !game.poolId ? 1 : 2;
+  for (const game of [...games].sort((a,b)=>rank(a)-rank(b))) {
     if (game.sourceFingerprint !== item.fingerprint) continue;
     const signature = gameSignature({ ...game, extra: "" });
-    counts.set(signature, (counts.get(signature) ?? 0) + 1);
+    const available=candidates.get(signature)??[];
+    available.push({id:game.id,signature,fingerprint:item.fingerprint});
+    candidates.set(signature,available);
   }
   const rows = item.parsed.rows.filter(row => {
     const signature = gameSignature({
       mode: item.parsed.mode, contest: Number(item.parsed.contest),
       numbers: row.split(" ").map(Number), extra: "",
     });
-    const count = counts.get(signature) ?? 0;
-    if (!count) return true;
-    counts.set(signature, count - 1);
+    const match=candidates.get(signature)?.shift();
+    if (!match) return true;
+    matches.push(match);
     return false;
   });
   const alreadyRegistered = item.parsed.rows.length - rows.length;
   if (!alreadyRegistered) return item;
   // An incomplete scan still needs review, even if all readable rows exist.
   if (!rows.length && (!item.parsed.expectedRows || item.parsed.expectedRows === alreadyRegistered))
-    return { ...item, status: "registered", alreadyRegistered };
-  return { ...item, alreadyRegistered, parsed: { ...item.parsed, rows } };
+    return { ...item, status: "registered", alreadyRegistered, matches };
+  return { ...item, alreadyRegistered, matches, parsed: { ...item.parsed, rows } };
 }
 
 // Only unfinished reviews with actual new rows, or staged/saved reviews,

@@ -2,7 +2,7 @@ import {key} from "../domain/lotteries";
 import {canonical} from "./vaultMerge";
 import {snapshotSchema, type Snapshot} from "../features/vault";
 import {supabase} from "./supabase";
-import {archiveFile, listArchivedFiles, fileFingerprint} from "./localVault";
+import {archiveFile, listArchivedFiles, fileFingerprint, getArchivedFile} from "./localVault";
 export type CloudBackup={revision:number;updatedAt:string;snapshot:Snapshot};
 export const CLOUD_BUCKET="loteria-receipts";
 const MAX_BYTES=10*1024*1024;
@@ -64,4 +64,26 @@ export async function downloadCloudFiles(userId:string,snapshot:Snapshot){
     }catch{failed++;}
   }
   return {successful,failed,missing:0};
+}
+
+
+// Restore an individual receipt on demand when it was stored on another
+// device. Keep the account's private Storage path and verify the hash.
+export async function getReceiptFile(fingerprint:string,name:string,userId?:string){
+  if(!/^[a-f0-9]{64}$/.test(fingerprint))throw Error("Invalid fingerprint");
+  const local=await getArchivedFile(fingerprint).catch(()=>undefined);
+  if(local)return local;
+  if(!userId)throw Error("Receipt unavailable");
+  const {data,error}=await client().storage.from(CLOUD_BUCKET).download(userId+"/"+fingerprint);
+  if(error||!data||await fileFingerprint(data)!==fingerprint)throw Error("Receipt unavailable");
+  await archiveFile(new File([data],name||fingerprint,{type:data.type}),fingerprint).catch(()=>{});
+  return {blob:data,name:name||fingerprint,fingerprint};
+}
+
+export async function uploadReceiptFile(userId:string,file:File,fingerprint:string){
+  if(!/^[a-f0-9]{64}$/.test(fingerprint)||await fileFingerprint(file)!==fingerprint)throw Error("Invalid receipt");
+  const {error}=await client().storage.from(CLOUD_BUCKET).upload(userId+"/"+fingerprint,file,{
+    upsert:true,contentType:file.type||"application/octet-stream",
+  });
+  if(error)throw error;
 }

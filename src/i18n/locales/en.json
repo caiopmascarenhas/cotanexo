@@ -212,7 +212,7 @@
   "Adicione o CotaNexo à tela inicial. Seus registros podem ser consultados sem internet; novos resultados exigem conexão.": "Add CotaNexo to your home screen. Records are available offline; new results require internet.",
   "Apenas registros manuais. Nenhum pagamento é executado pelo aplicativo.": "Manual records only. The app does not execute payments.",
   "Armazenamento de arquivos indisponível.": "File storage unavailable.",
-  "Arquivos importados ficam neste dispositivo. O backup JSON não inclui os arquivos originais.": "Imported files remain on this device. JSON backups do not include original files.",
+  "Arquivos importados ficam neste dispositivo. O backup JSON não inclui os arquivos originais.": "Original files remain on this device and, if you choose, in your private account cloud. JSON backups do not include the files.",
   "Ativar notificações": "Enable notifications",
   "Baixar": "Download",
   "Baixar comprovante": "Download receipt",
@@ -493,5 +493,8 @@
   "Resumo das contribuições": "Contribution summary",
   "Contribuições previstas": "Planned contributions",
   "Custo dos jogos": "Game cost",
-  "Informe os valores da contribuição": "Enter contribution amounts"
+  "Informe os valores da contribuição": "Enter contribution amounts",
+  "{{count}} jogo(s) vinculado(s)": "{{count}} linked game(s)",
+  "Reimporte o comprovante para restaurar o arquivo original.": "Reimport the receipt to restore the original file.",
+  "Comprovante": "Receipt"
 }
