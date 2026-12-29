@@ -1,11 +1,12 @@
 import {useState} from "react";
 import {useTranslation} from "react-i18next";
-import {Cloud,LogOut,RefreshCw,Upload,Download,History,LoaderCircle} from "lucide-react";
+import {Cloud,LogOut,RefreshCw,Upload,Download,History} from "lucide-react";
 import {useAccount,currentSnapshot} from "./AccountWorkspace";
 import {store} from "../app/store";
 import {importSnapshot,loadSnapshot,snapshotSchema} from "../features/vault";
 import {readLegacySnapshot,readLegacyFiles,archiveFile,downloadBlob} from "../services/localVault";
 import {uploadCloudFiles,downloadCloudFiles} from "../services/cloudVault";
+import {ActionButton,ListSkeleton} from "./Feedback/Feedback";
 import {Modal} from "./Shared";
 const states={loading:"Aguarde…",saved:"Sincronizado com a nuvem",pending:"Salvando alterações…",error:"Sincronização indisponível. Tente novamente.",conflict:"Outra sessão alterou os registros. Seu rascunho foi preservado."};
 export default function CloudSettings({visible}:{visible:boolean}){
@@ -16,7 +17,7 @@ export default function CloudSettings({visible}:{visible:boolean}){
  async function run(action:"sync"|"logout"|"upload"|"download"|"legacy"){
   if(!account||busy)return;setBusy(action);setMessage("");
   try{
-   if(action==="sync"){if(!await flush())throw Error();}
+   if(action==="sync"){if(!await flush()||!await account.refresh())throw Error();}
    if(action==="logout"){if(!await logout())throw Error();}
    if(action==="upload"||action==="download"){const result=await (action==="upload"?uploadCloudFiles:downloadCloudFiles)(user.id,currentSnapshot());setMessage(t("Arquivos: {{successful}} concluídos, {{failed}} falharam, {{missing}} indisponíveis.",result));}
    if(action==="legacy"){
@@ -32,15 +33,15 @@ export default function CloudSettings({visible}:{visible:boolean}){
   }catch{setMessage(t("Não foi possível concluir. Confira os dados e tente novamente."));}finally{setBusy(null);}
  }
  return <section className="panel settings cloud-settings"><h2><Cloud size={19}/> {t("Conta e nuvem")}</h2>
- <div className="notice account-status">{user.email}</div><p role="status">{t(states[status])}</p>
+ <div className="notice account-status">{user.email}</div>{busy==="sync"?<ListSkeleton count={1}/>:<p role="status">{t(states[status])}</p>}
  {status==="conflict"&&<><button className="secondary" onClick={()=>downloadBlob(new Blob([JSON.stringify(currentSnapshot(),null,2)],{type:"application/json"}),"cotanexo-rascunho.json")}>{t("Baixar rascunho local")}</button><button className="secondary" onClick={()=>setResolve(true)}>{t("Usar versão da nuvem")}</button></>}
- <button className="primary wide" disabled={!!busy} onClick={()=>void run("sync")}>{busy==="sync"?<LoaderCircle className="spin" size={18}/>:<RefreshCw size={18}/>} {t("Sincronizar agora")}</button>
+ <ActionButton className="primary wide" busy={busy==="sync"} disabled={!!busy} onClick={()=>void run("sync")}><RefreshCw size={18}/>{t("Sincronizar agora")}</ActionButton>
  <button className="secondary" disabled={Boolean(busy)} onClick={()=>setLegacy(true)}><History size={18}/> {t("Importar registros antigos deste dispositivo")}</button>
- <button className="secondary" disabled={Boolean(busy)} onClick={()=>void run("upload")}>{busy==="upload"?<LoaderCircle className="spin" size={18}/>:<Upload size={18}/>} {t("Enviar comprovantes à nuvem")}</button>
- <button className="secondary" disabled={Boolean(busy)} onClick={()=>void run("download")}>{busy==="download"?<LoaderCircle className="spin" size={18}/>:<Download size={18}/>} {t("Baixar comprovantes da nuvem")}</button>
- <button className="text-btn" disabled={Boolean(busy)} onClick={()=>void run("logout")}>{busy==="logout"?<LoaderCircle className="spin" size={17}/>:<LogOut size={17}/>}{t("Sair da conta")}</button>
+ <ActionButton className="secondary" busy={busy==="upload"} disabled={!!busy} onClick={()=>void run("upload")}><Upload size={18}/>{t("Enviar comprovantes à nuvem")}</ActionButton>
+ <ActionButton className="secondary" busy={busy==="download"} disabled={!!busy} onClick={()=>void run("download")}><Download size={18}/>{t("Baixar comprovantes da nuvem")}</ActionButton>
+ <ActionButton className="text-btn" busy={busy==="logout"} disabled={!!busy} onClick={()=>void run("logout")}><LogOut size={18}/>{t("Sair da conta")}</ActionButton>
  {message&&<p role="status">{message}</p>}
- {resolve&&<Modal size="compact" title={t("Usar versão da nuvem")} close={()=>setResolve(false)}><p>{t("Baixe o rascunho local antes de substituir as alterações não sincronizadas pela versão da nuvem.")}</p><button className="primary" onClick={()=>{downloadBlob(new Blob([JSON.stringify(currentSnapshot(),null,2)],{type:"application/json"}),"cotanexo-rascunho.json");void account.reload().then(ok=>{setResolve(false);if(!ok)setMessage(t("Não foi possível consultar a nuvem."));});}}>{t("Baixar e carregar versão da nuvem")}</button></Modal>}
- {legacy&&<Modal size="compact" title={t("Importar registros antigos deste dispositivo")} close={()=>setLegacy(false)}><p>{t("Importe apenas registros que pertencem a você. Eles serão associados à sua conta.")}</p><button className="primary" onClick={()=>{setLegacy(false);void run("legacy");}}>{t("Confirmar")}</button></Modal>}
+ {resolve&&<Modal size="compact" title={t("Usar versão da nuvem")} close={()=>{if(!busy)setResolve(false);}}><p>{t("Baixe o rascunho local antes de substituir as alterações não sincronizadas pela versão da nuvem.")}</p><ActionButton className="primary" busy={busy==="resolve"} onClick={()=>{setBusy("resolve");downloadBlob(new Blob([JSON.stringify(currentSnapshot(),null,2)],{type:"application/json"}),"cotanexo-rascunho.json");void account.reload().then(ok=>{setResolve(false);if(!ok)setMessage(t("Não foi possível consultar a nuvem."));}).finally(()=>setBusy(null));}}>{t("Baixar e carregar versão da nuvem")}</ActionButton></Modal>}
+ {legacy&&<Modal size="compact" title={t("Importar registros antigos deste dispositivo")} close={()=>{if(!busy)setLegacy(false);}}><p>{t("Importe apenas registros que pertencem a você. Eles serão associados à sua conta.")}</p><ActionButton className="primary" busy={busy==="legacy"} onClick={()=>{void run("legacy").then(()=>setLegacy(false));}}>{t("Confirmar")}</ActionButton></Modal>}
  </section>;
 }

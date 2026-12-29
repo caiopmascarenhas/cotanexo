@@ -24,7 +24,8 @@ import {
 import { useAppDispatch, useAppSelector } from "../app/hooks";
 import { saveDraw } from "../features/vault";
 import { Balls, ModeTag, Modal } from "./Shared";
-import { ResultSkeleton, LoadingHint } from "./Skeleton/Skeleton";
+import {ActionButton} from "./Feedback/Feedback";
+import { ResultSkeleton } from "./Skeleton/Skeleton";
 import ContestBrowser, { useLatestContest } from "./ContestBrowser";
 import {todayInBrazil} from "../domain/megaVirada";
 import { formatDate, knownContestDate, contestMatchesMode } from "../domain/contests";
@@ -238,12 +239,13 @@ export default function Results() {
             onChange={(e) => setInput(e.target.value)}
           />
         </label>
-        <button className="primary" type="submit" disabled={contestConflict}>
+        <ActionButton className="primary" type="submit" busy={query.isFetching&&!latestQuery.isFetching} disabled={contestConflict||latestQuery.isFetching}>
           <Search size={18} /> {t("label19")}
-        </button>
-        <button
+        </ActionButton>
+        <ActionButton
           className="icon-btn"
           type="button"
+          busy={latestQuery.isFetching}
           aria-label={t("label20")}
           disabled={latestQuery.isFetching || query.isFetching}
           onClick={() => {
@@ -253,19 +255,17 @@ export default function Results() {
           }}
         >
           <RefreshCw size={20} />
-        </button>
+        </ActionButton>
       </form>
       {contestConflict && <p role="alert" className="error">{t("contestMismatch")}</p>}
-      {upcoming && current?.contest!==upcoming.contest && <article className="draw-card scheduled-card" style={{marginBottom:16}}>
+      {latestQuery.isFetching?<ResultSkeleton/>:upcoming && current?.contest!==upcoming.contest && <article className="draw-card scheduled-card" style={{marginBottom:16}}>
         <div className="spread"><strong>{t("label21")}</strong><span className="status pending">{t("label22")}</span></div>
         <div className="spread"><ModeTag mode={mode}/><span>{t("label3")} {upcoming.contest}</span></div>
         {latest?.nextContest === upcoming.contest && latest.nextPrize > 0 && <div><small>{t("label23")}</small><h2>{money(latest.nextPrize)}</h2></div>}
         <div className="draw-meta"><Calendar size={18}/><span>{formatDate(upcoming.date)}</span></div>
       </article>}
       <section id="contest-detail" className="contest-detail">
-        {!future && query.isFetching && (current
-          ? <LoadingHint label={t("label24")} />
-          : <ResultSkeleton />)}
+        {!future && query.isFetching && <ResultSkeleton/>}
         {!future && query.isError && (
           <div className="notice warning">
             {t("label25")}{" "}
@@ -305,7 +305,7 @@ export default function Results() {
             </p>
           </article>
         )}
-        {current && <><h3>{current.contest === latest?.contest ? t("label31") : t("label32")}</h3><DrawCard d={current} /></>}
+        {current && !query.isFetching && <><h3>{current.contest === latest?.contest ? t("label31") : t("label32")}</h3><DrawCard d={current} /></>}
       </section>
       <div className="panel contest-panel">
         <ContestBrowser
@@ -313,7 +313,7 @@ export default function Results() {
           mode={mode}
           latest={latest}
           upcoming={upcoming}
-          loading={latestQuery.isFetching && !latest}
+          loading={latestQuery.isFetching}
           error={latestQuery.isError && !latest}
           selected={contest ?? latest?.contest}
           onSelect={selectContest}

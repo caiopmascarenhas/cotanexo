@@ -1,3 +1,4 @@
+import {ActionButton} from "./Feedback/Feedback";
 import {useTranslation} from "react-i18next";
 import "./ContestBrowser/ContestBrowser.i18n";
 import { DateField } from "./Pickers";
@@ -74,7 +75,8 @@ function ContestRow({
     { skip: !!existing && existing.source !== "manual" },
   );
   const draw = query.currentData ?? existing;
-  const loading = query.isFetching && !draw;
+  const loading = query.isFetching;
+  if(loading)return <ContestSkeleton compact={compact}/>;
   return (
     <button
       type="button"
@@ -181,7 +183,7 @@ export default function ContestBrowser({
         </h3>
         <span className="muted">{t("calendar")}</span>
       </div>
-      {next ? (
+      {loading ? <ContestSkeleton compact/> : next ? (
         <button
           type="button"
           className={
@@ -219,9 +221,9 @@ export default function ContestBrowser({
       </small>
       <div className="form">
         <label>{t("month")}<DateField type="month" value={month} disabled={searching} onChange={e=>setMonth(e.target.value)}/></label>
-        <button type="button" className="secondary" disabled={!month||(!latest&&mode!=="megadavirada")||searching} onClick={()=>void searchMonth()}>{t("search")}</button>
+        <ActionButton type="button" className="secondary" busy={searching} disabled={!month||(!latest&&mode!=="megadavirada")} onClick={()=>void searchMonth()}>{t("search")}</ActionButton>
         <button type="button" className="text-btn" disabled={searching} onClick={()=>{setFound(null);setMonth("");setPage(1);setSearchError("");}}>{t("clear")}</button>
-        {searching && <ContestSkeleton compact/>}
+        
         {searchError && <p role="alert" className="error">{t(searchError)}</p>}
         {!searchError && found?.length===0 && <p>{t("empty")}</p>}
       </div>
@@ -229,7 +231,7 @@ export default function ContestBrowser({
         <h3>{t("previous")}</h3>
         {numbers.length > 0 && <small>{t("recentFirst")}</small>}
       </div>
-      {numbers.length > 0 ? (
+      {loading||searching?<div className="contest-list">{Array.from({length:5},(_,i)=><ContestSkeleton key={i} compact={compact}/>)}</div>:numbers.length > 0 ? (
         <>
           <div className="contest-list">
             {numbers.map((contest) => (

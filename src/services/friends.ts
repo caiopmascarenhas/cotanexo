@@ -26,3 +26,7 @@ export async function respondFriend(id:string,accept:boolean){
   const {data,error}=await supabase!.rpc("cotanexo_respond_friend",{p_id:id,p_accept:accept});
   if(error||data!==true)throw error??Error("Friend request unavailable");
 }
+export async function removeFriend(id:string){
+  const {data,error}=await supabase!.rpc("cotanexo_remove_friend",{p_id:id});
+  if(error||data!==true)throw error??Error("Friend unavailable");
+}

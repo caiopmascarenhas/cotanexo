@@ -1,3 +1,4 @@
+import {ActionButton,ListSkeleton} from "./Feedback/Feedback";
 import ParticipantForm,{type Person} from "./ParticipantForm";
 import {useAccount} from "./AccountWorkspace";
 import {inviteAfterSave} from "../services/inviteAfterSave";
@@ -56,6 +57,7 @@ export default function GameForm({ existing, initialPoolId, close }: {
   const saved = items.filter(item => completed[item.id] === "saved").length;
   const failed = items.filter(item => item.status === "error").length;
   const skipped = items.filter(item => completed[item.id] === "skipped").length;
+  const [saving,setSaving]=useState(false);
   const busy = !!progress;
 
   async function importFiles(files: File[]) {
@@ -103,7 +105,7 @@ export default function GameForm({ existing, initialPoolId, close }: {
     else close();
   };
 
-  if(sharing)return <Modal title={common("Compartilhar")} close={()=>setConfirmClose(true)}><form className="form" onSubmit={e=>{e.preventDefault();dispatch(importSnapshot({version:1,games:staged,pools:[],draws:[]}));const targets=staged.filter(g=>!g.poolId).map(g=>({kind:"game" as const,id:g.id}));if(targets.length)void inviteAfterSave(account?.flush,targets,people);close();}}>{staged.some(g=>!g.poolId)&&<ParticipantForm people={people} onChange={setPeople}/>}<button className="primary wide" type="submit">{common("Salvar")}</button></form>{confirmClose&&<Modal title={t("closeTitle")} size="compact" close={()=>setConfirmClose(false)}><p>{t("closeHint")}</p><div className="modal-actions"><button className="secondary" onClick={()=>setConfirmClose(false)}>{t("continue")}</button><button className="danger" onClick={close}>{t("close")}</button></div></Modal>}</Modal>;
+  if(sharing)return <Modal title={common("Compartilhar")} close={()=>{if(!saving)setConfirmClose(true);}}><form className="form" onSubmit={async e=>{e.preventDefault();if(saving)return;setSaving(true);try{dispatch(importSnapshot({version:1,games:staged,pools:[],draws:[]}));const targets=staged.filter(g=>!g.poolId).map(g=>({kind:"game" as const,id:g.id}));if(account&&!await account.flush())throw Error("sync");if(targets.length)await inviteAfterSave(account?.flush,targets,people);close();}catch{window.dispatchEvent(new CustomEvent("cotanexo:invite-warning",{detail:people.map(p=>p.email)}));}finally{setSaving(false);}}}>{staged.some(g=>!g.poolId)&&<ParticipantForm people={people} onChange={setPeople}/>}<ActionButton className="primary wide" type="submit" busy={saving}>{common("Salvar")}</ActionButton></form>{confirmClose&&<Modal title={t("closeTitle")} size="compact" close={()=>setConfirmClose(false)}><p>{t("closeHint")}</p><div className="modal-actions"><button className="secondary" onClick={()=>setConfirmClose(false)}>{t("continue")}</button><button className="danger" onClick={close}>{t("close")}</button></div></Modal>}</Modal>;
   if (excel) return <ExcelImport initialPoolId={initialPoolId} close={close} />;
   return (
     <Modal title={existing ? t("edit") : t("register")} close={requestClose} expanded>
@@ -130,7 +132,7 @@ export default function GameForm({ existing, initialPoolId, close }: {
           {textOpen&&<div className="form"><label>{t("pasteText")}<textarea rows={5} maxLength={100000} value={rawText} onChange={e=>setRawText(e.target.value)}/></label><button className="primary" disabled={!rawText.trim()} onClick={()=>importText(rawText)}>{t("recognizeText")}</button></div>}
           <label className="check-label reimport-option"><input type="checkbox" checked={allowReimport} disabled={busy} onChange={e=>setAllowReimport(e.target.checked)}/>{t("allowReimport")}</label>
           {duplicateFiles>0&&<p className="notice warning">{t("duplicateFiles",{count:duplicateFiles})}</p>}
-          {progress && <div className="notice receipt-progress" role="status"><ScanLine size={20} /><span>{progress}</span></div>}
+          {progress && <><p role="status">{progress}</p><ListSkeleton count={2}/></>}
           {error && <p role="alert" className="error">{formatMessage(error)}</p>}
           {items.length > 0 && (
             <section className="receipt-queue" aria-label={t("imported")}>

@@ -1,3 +1,4 @@
+import {ActionButton,PaymentSwitch} from "./Feedback/Feedback";
 import ParticipantForm,{type Person} from "./ParticipantForm";
 import {useAccount} from "./AccountWorkspace";
 import {inviteAfterSave} from "../services/inviteAfterSave";
@@ -24,6 +25,8 @@ export default function PoolForm({
   const {t}=useTranslation("screens.pools.form");
   const dispatch = useAppDispatch();
   const account=useAccount();
+  const [busy,setBusy]=useState(false);
+  const [id]=useState(()=>pool?.id??crypto.randomUUID());
   const [people,setPeople]=useState<Person[]>([]);
   const [name, setName] = useState(pool?.name ?? "");
   const [shares, setShares] = useState(String(pool?.totalShares ?? ""));
@@ -40,13 +43,14 @@ export default function PoolForm({
       ps.map((p) => (p.id === id ? { ...p, ...patch } : p)),
     );
   return (
-    <Modal title={pool ? t("label0") : t("label1")} close={close}>
+    <Modal title={pool ? t("label0") : t("label1")} close={()=>{if(!busy)close();}}>
       <form
         className="form"
-        onSubmit={(e) => {
+        onSubmit={async(e) => {
           e.preventDefault();
+          if(busy)return;
           const parsed = poolSchema.safeParse({
-            id: pool?.id ?? crypto.randomUUID(),
+            id,
             name,
             totalShares: Number(shares),
             contributionMode,
@@ -60,10 +64,13 @@ export default function PoolForm({
             setError(issue?.code === "custom" ? {key:issue.message} : {key:"label2",ns:"screens.pools.form"});
             return;
           }
-          dispatch(savePool(parsed.data));
-          void inviteAfterSave(account?.flush,[{kind:"pool",id:parsed.data.id}],people);
-          onSaved(parsed.data.id);
-          close();
+          setBusy(true);setError(null);
+          try{
+            dispatch(savePool(parsed.data));
+            if(account&&!await account.flush())throw Error("sync");
+            if(!await inviteAfterSave(account?.flush,[{kind:"pool",id}],people.map(p=>({...p,paid:participants.find(m=>m.id===p.id)?.contributionPaid??false}))))throw Error("invite");
+            onSaved(id);close();
+          }catch{setError({key:"Não foi possível concluir. Confira os dados e tente novamente."});}finally{setBusy(false);}
         }}
       >
         <p>
@@ -108,7 +115,10 @@ export default function PoolForm({
             {t("shareCount",{total,shares:shares||"—"})}
           </span>
         </div>
-        <ParticipantForm people={people} onChange={next=>{setParticipants(old=>[...old.filter(p=>!people.some(f=>f.id===p.id)||next.some(f=>f.id===p.id)),...next.filter(f=>!participants.some(p=>p.id===f.id)).map(f=>({id:f.id,name:f.nickname,shares:1,contributionPaid:false}))]);setPeople(next);}}/>
+        <ParticipantForm people={people} onChange={setPeople} selectedIds={participants.map(p=>p.id)} showPayment={false} onToggle={(f,checked)=>{
+          setParticipants(old=>checked?[...old,{id:f.id,name:f.nickname,shares:1,contributionPaid:false}]:old.filter(p=>p.id!==f.id));
+          setPeople(old=>checked?[...old.filter(p=>p.id!==f.id),f]:old.filter(p=>p.id!==f.id));
+        }}/>
         {participants.map((p, i) => (
           <div className="participant-editor" key={p.id}>
             <div className="spread">
@@ -152,16 +162,7 @@ export default function PoolForm({
               </label>
             </div>
             {contributionMode==="custom"&&<label>{t("weight")}<input type="number" min="0" step="0.01" defaultValue={p.contributionWeight===undefined?"":p.contributionWeight/100} onChange={e=>update(p.id,{contributionWeight:Math.round(Number(e.target.value)*100)})}/></label>}
-            <label className="check-label">
-              <input
-                type="checkbox"
-                checked={p.contributionPaid}
-                onChange={(e) =>
-                  update(p.id, { contributionPaid: e.target.checked })
-                }
-              />{" "}
-              {t("label15")}
-            </label>
+            <PaymentSwitch checked={p.contributionPaid} label={t("label15")} disabled={busy} onChange={contributionPaid=>update(p.id,{contributionPaid})}/>
           </div>
         ))}
         <label>
@@ -181,9 +182,9 @@ export default function PoolForm({
             {formatMessage(error)}
           </p>
         )}
-        <button type="submit" className="primary wide">
+        <ActionButton type="submit" className="primary wide" busy={busy}>
           {t("label19")}
-        </button>
+        </ActionButton>
       </form>
     </Modal>
   );

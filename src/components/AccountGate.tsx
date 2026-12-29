@@ -1,11 +1,12 @@
 import {useEffect,useState} from "react";
 import type {Session} from "@supabase/supabase-js";
-import {TicketCheck,LoaderCircle} from "lucide-react";
+import {TicketCheck} from "lucide-react";
 import {useTranslation} from "react-i18next";
 import {supabase,recoveryLink,initialAuthLink} from "../services/supabase";
 import CloudAuthForm from "./CloudAuthForm";
 import AccountWorkspace from "./AccountWorkspace";
 import "./account.css";
+import {AccountSkeleton} from "./Feedback/Feedback";
 import {usePreferences} from "./Preferences";
 export default function AccountGate(){
  const {t}=useTranslation();
@@ -26,7 +27,7 @@ export default function AccountGate(){
   });
   return()=>subscription.unsubscribe();
  },[]);
- if(!ready)return <main className="account-page account-loading" role="status" aria-label={t("Aguarde…")}><LoaderCircle size={32} aria-hidden="true"/></main>;
+ if(!ready)return <AccountSkeleton/>;
  if(ready&&session&&!recovery)return <AccountWorkspace key={session.user.id} user={session.user}/>;
  return <main className="account-page"><section className="panel account-card">
  <div className="account-brand"><span className="logo"><TicketCheck size={30}/></span><strong>CotaNexo</strong></div>

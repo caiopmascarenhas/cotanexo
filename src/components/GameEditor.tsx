@@ -1,3 +1,5 @@
+import {useAccount} from "./AccountWorkspace";
+import {ActionButton} from "./Feedback/Feedback";
 import { formatMessage, type LocalizedMessage } from "../i18n/messages";
 import { formatReceiptPreview } from "../i18n/format";
 import { displayLocale } from "../i18n/format";
@@ -19,7 +21,7 @@ import type { ReadyReceipt } from "../services/receiptBatch";
 import { useAppDispatch } from "../app/hooks";
 import { poolSelectors,gameSelectors,importSnapshot } from "../features/vault";
 
-import { LoadingHint } from "./Skeleton/Skeleton";
+import { Skeleton } from "./Skeleton/Skeleton";
 import ContestBrowser, { useLatestContest } from "./ContestBrowser";
 import { toDateInput, knownContestDate, contestMatchesMode } from "../domain/contests";
 import { useGetDrawQuery } from "../services/lotteryApi";
@@ -115,9 +117,12 @@ export default function GameEditor({
       ? derivedDate || toDateInput(existing.drawDate)
       : derivedDate);
 
-  const submit = (e: FormEvent) => {
+  const account=useAccount();
+  const [saving,setSaving]=useState(false);
+  const [retryIds,setRetryIds]=useState<string[]>([]);
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (disabled) return;
+    if (disabled||saving) return;
     setError(null);
     if (!drafts.length || !contestValue || !cost || !date) {
       setError({key:"required",ns:"screens.games.editor"});
@@ -129,9 +134,9 @@ export default function GameEditor({
     if (drafts.some(d => !validDraft(mode, d))) {
       setError({key:"complete",ns:"screens.games.editor"}); return;
     }
-    const parsed = drafts.map((draft) =>
+    const parsed = drafts.map((draft,index) =>
       gameSchema.safeParse({
-        id: existing?.id ?? crypto.randomUUID(),
+        id: existing?.id ?? retryIds[index] ?? crypto.randomUUID(),
         mode,
         contest: contestNumber,
         drawDate: drawDate || undefined,
@@ -170,10 +175,16 @@ export default function GameEditor({
     }
     const games=parsed.flatMap(p=>p.success?[p.data]:[]);
     const signature=games.map(gameSignature).join("|");
-    if(duplicatesConfirmed!==signature && duplicateGames(games,existingGames.filter(g=>g.id!==existing?.id)).length){
+    if(duplicatesConfirmed!==signature && duplicateGames(games,existingGames.filter(g=>g.id!==existing?.id&&!retryIds.includes(g.id))).length){
       setError({key:"duplicateCheck",ns:"screens.games.editor"});setDuplicatesConfirmed(signature);return;
     }
-    if(!deferSave)dispatch(importSnapshot({version:1,games,pools:[],draws:[]}));
+    if(!deferSave){
+      setSaving(true);setRetryIds(games.map(g=>g.id));
+      dispatch(importSnapshot({version:1,games,pools:[],draws:[]}));
+      try{if(account&&!await account.flush())throw Error("sync");}
+      catch{setError({key:"Não foi possível concluir. Confira os dados e tente novamente."});return;}
+      finally{setSaving(false);}
+    }
     onSaved(games);
   };
   return (
@@ -269,10 +280,10 @@ export default function GameEditor({
             {showContests ? t("hide") : t("select")}
           </button>
         </div>
-        {latestQuery.isFetching && !latest && (
-          <LoadingHint label={t("calendar")} />
+        {latestQuery.isFetching && (
+          <Skeleton height={46}/>
         )}
-        {specific.isFetching && !drawDate && <LoadingHint label={t("loading")} />}
+        {specific.isFetching && <Skeleton height={46}/>}
         {specific.isError && !drawDate && <small>{t("unavailable")}</small>}
         {showContests && (
           <ContestBrowser
@@ -280,7 +291,7 @@ export default function GameEditor({
             mode={mode}
             latest={latest}
             upcoming={upcoming}
-            loading={latestQuery.isFetching && !latest}
+            loading={latestQuery.isFetching}
             error={latestQuery.isError && !latest}
             selected={contestNumber}
             compact
@@ -295,7 +306,7 @@ export default function GameEditor({
           />
         )}
         <NumberPicker key={pickerVersion} mode={mode} drafts={drafts}
-          onChange={setDrafts} single={!!existing} recognized={review && recognizedCount > 0} />
+          onChange={setDrafts} single={!!existing} />
         <div className="form-grid">
           <label>
             {t("cost")}
@@ -352,11 +363,11 @@ export default function GameEditor({
             {formatMessage(error)}
           </p>
         )}
-        <button className="primary wide" disabled={disabled || contestConflict} type="submit">
+        <ActionButton className="primary wide" busy={saving} disabled={disabled || contestConflict} type="submit">
           <Plus size={19} />
           {duplicatesConfirmed?t("saveDuplicate"):existing ? t("saveEdit") : batch ? t("saveFile") : t("save")}
-        </button>
-        {onSkip && <button type="button" className="secondary wide" onClick={onSkip} disabled={disabled}>{t("skip")}</button>}
+        </ActionButton>
+        {onSkip && <button type="button" className="secondary wide" onClick={onSkip} disabled={disabled||saving}>{t("skip")}</button>}
       </form>
   );
 }

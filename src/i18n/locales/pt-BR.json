@@ -377,5 +377,10 @@
   "Use o link de confirmação ou digite o código caso o e-mail recebido contenha um.": "Use o link de confirmação ou digite o código caso o e-mail recebido contenha um.",
   "Código de verificação": "Código de verificação",
   "Verificar código": "Verificar código",
-  "Reenviar e-mail": "Reenviar e-mail"
+  "Reenviar e-mail": "Reenviar e-mail",
+  "Remover amigo": "Remover amigo",
+  "A amizade e os vínculos ativos com jogos e bolões serão removidos para ambos. O histórico será preservado.": "A amizade e os vínculos ativos com jogos e bolões serão removidos para ambos. O histórico será preservado.",
+  "Remover participante": "Remover participante",
+  "O participante perderá o acesso ao bolão. O histórico será preservado.": "O participante perderá o acesso ao bolão. O histórico será preservado.",
+  "Somente amigos aceitos podem receber convites.": "Somente amigos aceitos podem receber convites."
 }

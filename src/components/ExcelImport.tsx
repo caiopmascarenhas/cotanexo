@@ -1,3 +1,6 @@
+import {useAccount} from "./AccountWorkspace";
+import {ActionButton,PaymentSwitch} from "./Feedback/Feedback";
+import {Skeleton} from "./Skeleton/Skeleton";
 import { useMemo, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { formatMessage, messageFromError, type LocalizedMessage } from "../i18n/messages";
@@ -40,6 +43,9 @@ function ImportContest({mode,contest,setContest}: {mode:Mode;contest:number;setC
 export default function ExcelImport({ close, initialPoolId, createPool = false }: { close: () => void; initialPoolId?: string; createPool?: boolean }) {
   const {t}=useTranslation("screens.games.importExcel");
   const dispatch=useAppDispatch();
+  const account=useAccount();
+  const [saveBusy,setSaveBusy]=useState(false);
+  const newPoolId=useRef(crypto.randomUUID());
   const pools=useAppSelector(s=>poolSelectors.selectAll(s.vault.pools));
   const games=useAppSelector(s=>gameSelectors.selectAll(s.vault));
   const fileMap=useRef(new Map<string,File>());
@@ -48,7 +54,7 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
   const [pool,setPool]=useState(initialPoolId??(createPool?NEW_POOL:""));
   const [rows,setRows]=useState<ExcelRow[]>([]);
   const [excluded,setExcluded]=useState<string[]>([]);
-  const [busy,setBusy]=useState(false);
+  const [busy,setBusy]=useState(false),[templateBusy,setTemplateBusy]=useState(false);
   const [importVersion,setImportVersion]=useState(0);
   const [error,setError]=useState<LocalizedMessage|null>(null);
   const [mode,setMode]=useState<Mode| "">("");
@@ -98,10 +104,10 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
   const updateDraft=(id:string,patch:Partial<ExcelDraft>)=>setRows(old=>old.map(r=>r.id===id&&r.draft?{...r,draft:{...r.draft,...patch}}:r));
   const updatePerson=(id:string,patch:Partial<Participant>)=>setPeople(old=>old.map(p=>p.id===id?{...p,...patch}:p));
   async function run(action:()=>Promise<void>){setBusy(true);setError(null);try{await action();}catch(e){setError(messageFromError(e,{key:"error",ns:"screens.games.importExcel"}));}finally{setBusy(false);}}
-  return <Modal title={t("title")} expanded={importVersion>0} scrollResetKey={importVersion} close={()=>{if(!busy)close();}}>
+  return <Modal title={t("title")} expanded={importVersion>0} scrollResetKey={importVersion} close={()=>{if(!busy&&!saveBusy)close();}}>
     <div className="form report-form">
       <p>{t("hint")}</p>
-      <button type="button" className="secondary wide" disabled={busy} onClick={()=>void run(downloadTemplate)}>{t("template")}</button>
+      <ActionButton type="button" className="secondary wide" busy={templateBusy} disabled={busy} onClick={()=>{setTemplateBusy(true);void run(downloadTemplate).finally(()=>setTemplateBusy(false));}}>{t("template")}</ActionButton>
       <label className="check-label reimport-option"><input type="checkbox" checked={allowReimport} disabled={busy} onChange={e=>setAllowReimport(e.target.checked)}/>{t("allowReimport")}</label>
       <label className="secondary file-btn">{t("select")}<input type="file" accept=".xlsx,.xls" multiple disabled={busy} onChange={e=>{
         const files=Array.from(e.target.files??[]);e.target.value="";if(!files.length)return;
@@ -117,7 +123,7 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
           if(!batch.rows.length)setError({key:"noGames",ns:"screens.games.importExcel"});
         }).finally(()=>setImportVersion(v=>v+1));
       }}/></label>
-      {busy&&<ResultSkeleton/>}
+      {busy&&!templateBusy&&<ResultSkeleton/>}
       {error&&<p className="error" role="alert">{formatMessage(error)}</p>}
       {fileDuplicates>0&&<p className="notice warning">{t("fileDuplicates",{count:fileDuplicates})}</p>}
       {!!rows.length&&<>
@@ -127,7 +133,7 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
             <option value="">{t("choose")}</option>{[...modeKeys,"megadavirada" as const].map(m=><option key={m} value={m}>{modes[m].name}</option>)}
           </Select></label>
           {mode&&<ImportContest key={mode} mode={mode} contest={contest} setContest={(n,d)=>{setContest(n);setManualDate(d);}}/>}
-          {specific.isFetching&&!drawDate&&<small>{t("loadingDate")}</small>}
+          {specific.isFetching&&<Skeleton height={46}/>}
           <label>{t("drawDate")}<DateField type="date" value={drawDate} onChange={e=>setManualDate(e.target.value)}/></label>
           <label>{t("purchaseDate")}<DateField type="date" value={purchaseDate} onChange={e=>setPurchaseDate(e.target.value)}/><small>{t("purchaseHint")}</small></label>
           <label>{t("costType")}<Select value={costType} onChange={e=>setCostType(e.target.value)}><option value="unit">{t("unitCost")}</option><option value="total">{t("totalCost")}</option></Select></label>
@@ -173,12 +179,14 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
           </>}
         </article>)}
         <Pagination page={current} total={rows.length} size={12} onChange={setPage}/>
-        <button className="primary wide" disabled={busy||contestConflict||!selected.length||!!invalid.length||totalError||(pool===NEW_POOL&&(!parsedPool.success||customInvalid))} onClick={()=>{
-          const fresh=pool===NEW_POOL&&parsedPool.success?{...parsedPool.data,id:crypto.randomUUID()}:undefined;
+        <ActionButton className="primary wide" busy={saveBusy} disabled={busy||contestConflict||!selected.length||!!invalid.length||totalError||(pool===NEW_POOL&&(!parsedPool.success||customInvalid))} onClick={async()=>{
+          if(saveBusy)return;setSaveBusy(true);setError(null);try{
+          const fresh=pool===NEW_POOL&&parsedPool.success?{...parsedPool.data,id:newPoolId.current}:undefined;
           const poolId=fresh?.id||(pool&&pool!==NEW_POOL?pool:undefined);
           dispatch(importSnapshot({version:1,pools:fresh?[fresh]:[],draws:[],games:selected.map(r=>({...r.game!,poolId}))}));
-          for(const fp of new Set(selected.flatMap(r=>r.fingerprint?[r.fingerprint]:[]))){const file=fileMap.current.get(fp);if(file)void archiveFile(file,fp).catch(()=>{});}close();
-        }}>{t("save",{count:selected.length})}</button>
+          for(const fp of new Set(selected.flatMap(r=>r.fingerprint?[r.fingerprint]:[]))){const file=fileMap.current.get(fp);if(file)await archiveFile(file,fp).catch(()=>{});}if(account&&!await account.flush())throw Error("sync");close();
+          }catch{setError({key:"Não foi possível concluir. Confira os dados e tente novamente."});}finally{setSaveBusy(false);}
+        }}>{t("save",{count:selected.length})}</ActionButton>
       </>}
     </div>
   </Modal>;

@@ -377,5 +377,10 @@
   "Use o link de confirmação ou digite o código caso o e-mail recebido contenha um.": "Usa el enlace de confirmación o introduce el código si el correo contiene uno.",
   "Código de verificação": "Código de verificación",
   "Verificar código": "Verificar código",
-  "Reenviar e-mail": "Reenviar correo electrónico"
+  "Reenviar e-mail": "Reenviar correo electrónico",
+  "Remover amigo": "Eliminar amigo",
+  "A amizade e os vínculos ativos com jogos e bolões serão removidos para ambos. O histórico será preservado.": "La amistad y los vínculos activos con juegos y grupos se eliminarán para ambos. Se conservará el historial.",
+  "Remover participante": "Eliminar participante",
+  "O participante perderá o acesso ao bolão. O histórico será preservado.": "El participante perderá el acceso al grupo. Se conservará el historial.",
+  "Somente amigos aceitos podem receber convites.": "Solo los amigos aceptados pueden recibir invitaciones."
 }

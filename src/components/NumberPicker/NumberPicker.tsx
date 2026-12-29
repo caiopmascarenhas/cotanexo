@@ -11,9 +11,8 @@ type Props = {
   drafts: number[][];
   onChange: (drafts: number[][]) => void;
   single?: boolean;
-  recognized?: boolean;
 };
-export default function NumberPicker({ mode, drafts, onChange, single, recognized }: Props) {
+export default function NumberPicker({ mode, drafts, onChange, single }: Props) {
   const {t}=useTranslation("components.numberPicker");
   const title = useId();
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -52,20 +51,6 @@ export default function NumberPicker({ mode, drafts, onChange, single, recognize
             onClick={() => { onChange([...drafts, makeDraft(mode)]); setSelectedIndex(drafts.length); }}>
             <Plus size={16} /> {t("another")}
           </button>
-        </div>
-      )}
-      {recognized && (
-        <div className="recognized-games">
-          <b>{t("recognized")}</b>
-          {drafts.map((d, i) => (
-            <button type="button" className={"recognized-game " + (index === i ? "current" : "")}
-              key={i} onClick={() => setSelectedIndex(i)} aria-pressed={index === i}>
-              <span>{t("game",{number:i+1})}</span>
-              <span className="recognized-numbers">
-                {d.filter(n => n >= 0).map((n, j) => <span key={j}>{mode === "loteca" ? ["1","X","2"][n-1] : count ? n : num(n, mode)}</span>)}
-              </span>
-            </button>
-          ))}
         </div>
       )}
       {count ? (

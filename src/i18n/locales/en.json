@@ -377,5 +377,10 @@
   "Use o link de confirmação ou digite o código caso o e-mail recebido contenha um.": "Use the confirmation link or enter the code if your email contains one.",
   "Código de verificação": "Verification code",
   "Verificar código": "Verify code",
-  "Reenviar e-mail": "Resend email"
+  "Reenviar e-mail": "Resend email",
+  "Remover amigo": "Remove friend",
+  "A amizade e os vínculos ativos com jogos e bolões serão removidos para ambos. O histórico será preservado.": "The friendship and active game and pool memberships will be removed for both people. History will be preserved.",
+  "Remover participante": "Remove participant",
+  "O participante perderá o acesso ao bolão. O histórico será preservado.": "The participant will lose access to the pool. History will be preserved.",
+  "Somente amigos aceitos podem receber convites.": "Only accepted friends can receive invitations."
 }

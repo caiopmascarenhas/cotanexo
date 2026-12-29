@@ -68,7 +68,8 @@ import {claimDeadline} from "./domain/synchronization";
 import {getArchivedFile,downloadBlob} from "./services/localVault";
 import "./components/smart.css";
 import CleanupSettings from "./components/Cleanup/CleanupSettings";
-import { Skeleton, LoadingHint, ResultSkeleton } from "./components/Skeleton/Skeleton";
+import {ActionButton,ListSkeleton} from "./components/Feedback/Feedback";
+import { Skeleton, ResultSkeleton } from "./components/Skeleton/Skeleton";
 type Page = "home" | "games" | "pools" | "results" | "prizes" | "settings" | "friends";
 const baseNav = [
   { id: "home", label: "Visão geral", short: "Início", icon: LayoutDashboard },
@@ -160,6 +161,7 @@ export default function App() {
     ),
     spent = games.reduce((s, g) => s + g.cost, 0),
     earned = won.reduce((s, r) => s + (r.a.prize ?? 0), 0);
+  const [downloading,setDownloading]=useState<string|null>(null);
   const go = (p: Page) => {
     setMenuOpen(false);
     setPage(p);
@@ -169,9 +171,14 @@ export default function App() {
     setSearch("");
     window.scrollTo({ top: 0, behavior: "instant" });
   };
+  async function downloadReceipt(g:Game){
+    setDownloading(g.id);
+    try{const f=await getArchivedFile(g.sourceFingerprint!);if(!f)throw Error();downloadBlob(f.blob,f.name);}
+    catch{setMessage([{key:"Arquivo original indisponível neste dispositivo."}]);}finally{setDownloading(null);}
+  }
   async function syncAll(manual=true) {
     if(!navigator.onLine)return;
-    setSync(true);if(manual)setMessage([]);
+    if(manual){setSync(true);setMessage([]);}
     try{
       const {updated,errors,newWinners}=await syncResults({manual});
       if(manual||newWinners)setMessage([
@@ -184,7 +191,7 @@ export default function App() {
         if(navigator.serviceWorker)void navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,{body})).catch(()=>{});
         else try{new Notification(title,{body});}catch{}
       }
-    }finally{setSync(false);}
+    }finally{if(manual)setSync(false);}
   }
   useEffect(()=>{
     const check=()=>{if(document.visibilityState==="visible"&&games.length)void syncAll(false);};
@@ -292,7 +299,7 @@ export default function App() {
       />
       {g.extra && <small>{g.extra}</small>}
       {g.note && <p className="note">{g.note}</p>}
-      {g.sourceFingerprint&&<button className="text-btn" onClick={()=>void getArchivedFile(g.sourceFingerprint!).then(f=>f?downloadBlob(f.blob,f.name):setMessage([{key:"Arquivo original indisponível neste dispositivo."}])).catch(()=>setMessage([{key:"Arquivo original indisponível neste dispositivo."}]))}>{t("Baixar comprovante")}</button>}
+      {g.sourceFingerprint&&<ActionButton className="text-btn" busy={downloading===g.id} disabled={!!downloading} onClick={()=>void downloadReceipt(g)}>{t("Baixar comprovante")}</ActionButton>}
       {a.status==="won"&&<div className="form"><small>{g.claimedAt?t("Resgate registrado"):t("Resgate não registrado")}{!g.claimedAt&&claimDeadline(v.draws[key(g.mode,g.contest)]?.date)?" · "+formatDate(claimDeadline(v.draws[key(g.mode,g.contest)]?.date)):""}</small><button className="secondary" onClick={()=>dispatch(saveGame({...g,claimedAt:g.claimedAt?undefined:new Date().toISOString()}))}>{t(g.claimedAt?"Desfazer resgate":"Marcar resgatado")}</button></div>}
       <div className="game-footer">
         {sync && a.status === "pending" && !v.draws[key(g.mode, g.contest)] ? <div className="skeleton-game-result"><Skeleton width="75%"/><Skeleton width="45%" height={10}/></div> : <>
@@ -424,14 +431,9 @@ export default function App() {
                       : t("Acompanhe os valores e resultados registrados.")}
                   </p>
                 </div>
-                <div className="page-actions"><button
-                  className="secondary"
-                  disabled={sync || !games.length}
-                  onClick={()=>void syncAll()}
-                >
-                  <RefreshCw size={18} className={sync ? "spin" : ""} />
-                  {sync ? t("Consultando…") : t("Conferir resultados")}
-                </button>
+                <div className="page-actions"><ActionButton className="secondary" busy={sync} disabled={!games.length} onClick={()=>void syncAll()}>
+                  <RefreshCw size={18}/>{t("Conferir resultados")}
+                </ActionButton>
                 <button className="secondary" onClick={() => setExportOpen(true)}><ArrowDownToLine size={18}/> {t("Exportar jogos")}</button></div>
               </div>
               {page === "prizes" && (
@@ -491,9 +493,9 @@ export default function App() {
                   </Select>
                 )}
               </div>
-              {sync && <LoadingHint label={t("Consultando resultados dos seus jogos…")}/>}
+              
               <p className="muted">{t("{{count}} registro(s)",{count:filtered.length})}</p>
-              {filtered.length ? (
+              {sync?<ListSkeleton count={Math.min(8,filtered.length)||3}/>:filtered.length ? (
                 <div className="game-grid">
                   {filtered.slice((p - 1) * 8, p * 8).map(renderGame)}
                 </div>

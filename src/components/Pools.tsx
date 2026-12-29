@@ -1,3 +1,5 @@
+import {ActionButton,PaymentSwitch,ListSkeleton} from "./Feedback/Feedback";
+import {useAccount} from "./AccountWorkspace";
 import { useTranslation } from "react-i18next";
 import ExportReports from "./ExportReports";
 import ExcelImport from "./ExcelImport";
@@ -30,7 +32,7 @@ import { key, money, translateAssessmentDetail, type Game } from "../domain/lott
 import { formatDate } from "../domain/contests";
 import { lotteryApi } from "../services/lotteryApi";
 import { Balls, ModeTag, Modal, Pagination } from "./Shared";
-import { LoadingHint, Skeleton } from "./Skeleton/Skeleton";
+import { Skeleton } from "./Skeleton/Skeleton";
 import PoolForm from "./PoolForm";
 import PoolLinks from "./PoolLinks";
 import PoolLedger from "./PoolLedger";
@@ -55,6 +57,8 @@ export default function Pools({ onShare,onRegister, onEditGame, onReviewGame }: 
   const [exportOpen, setExportOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const dispatch = useAppDispatch();
+  const account=useAccount();
+  const [memberBusy,setMemberBusy]=useState(false),[memberRemove,setMemberRemove]=useState<string|null>(null),[memberError,setMemberError]=useState(false);
   const v = useAppSelector((s) => s.vault);
   const pools = useMemo(() => poolSelectors.selectAll(v.pools), [v.pools]);
   const games = useMemo(() => gameSelectors.selectAll(v), [v]);
@@ -84,6 +88,15 @@ export default function Pools({ onShare,onRegister, onEditGame, onReviewGame }: 
     setParticipantPage(1);
     setMessage([]);
   };
+  async function changeMembers(id:string,paid?:boolean){
+    if(!pool||memberBusy)return;
+    setMemberBusy(true);setMemberError(false);
+    try{
+      dispatch(savePool({...pool,participants:paid===undefined?pool.participants.filter(p=>p.id!==id):pool.participants.map(p=>p.id===id?{...p,contributionPaid:paid}:p)}));
+      if(account&&!await account.flush())throw Error("sync");
+      setMemberRemove(null);
+    }catch{setMemberError(true);}finally{setMemberBusy(false);}
+  }
   const sync = async () => {
     if (!stats) return;
     setRefreshing(true);
@@ -335,6 +348,7 @@ export default function Pools({ onShare,onRegister, onEditGame, onReviewGame }: 
                 {t("As cotas não atribuídas permanecem separadas no rateio e não são distribuídas entre os participantes cadastrados.")}
               </div>
             )}
+            {memberError&&<p className="notice warning">{t("Não foi possível concluir. Confira os dados e tente novamente.")}</p>}
             {pool.participants.length > 0 ? (
               <div className="participant-table">
                 <div className="participant-table-header">
@@ -366,32 +380,8 @@ export default function Pools({ onShare,onRegister, onEditGame, onReviewGame }: 
                         </span>
                         <span>
                           <b>{p.name}</b>
-                          <button
-                            type="button"
-                            className={
-                              "text-btn contribution-toggle " +
-                              (p.contributionPaid ? "paid" : "")
-                            }
-                            onClick={() =>
-                              dispatch(
-                                savePool({
-                                  ...pool,
-                                  participants: pool.participants.map((x) =>
-                                    x.id === p.id
-                                      ? {
-                                          ...x,
-                                          contributionPaid: !x.contributionPaid,
-                                        }
-                                      : x,
-                                  ),
-                                }),
-                              )
-                            }
-                          >
-                            {p.contributionPaid
-                              ? t("Recebido ✓")
-                              : t("Marcar recebido")}
-                          </button>
+                          <PaymentSwitch checked={p.contributionPaid} disabled={memberBusy} label={t("Pagamento confirmado")} onChange={paid=>void changeMembers(p.id,paid)}/>
+                          <button type="button" className="text-btn friend-remove" disabled={memberBusy} onClick={()=>{setMemberRemove(p.id);setMemberError(false);}}><Trash2 size={14}/>{t("Remover participante")}</button>
                         </span>
                       </div>
                       <span data-label={t("Cotas")}>
@@ -465,21 +455,15 @@ export default function Pools({ onShare,onRegister, onEditGame, onReviewGame }: 
                 </button>
               </div>
             </div>
-            <button
-              className="primary"
-              disabled={refreshing || !stats.linked.length}
-              onClick={sync}
-            >
-              <RefreshCw size={17} className={refreshing ? "spin" : ""} />
-              {refreshing ? t("Consultando resultados…") : t("Conferir resultados")}
-            </button>
-            {refreshing && <LoadingHint label={t("Consultando resultados do bolão…")} />}
+            <ActionButton className="primary" busy={refreshing} disabled={!stats.linked.length} onClick={sync}>
+              <RefreshCw size={17}/>{t("Conferir resultados")}
+            </ActionButton>
             {message.length > 0 && (
               <div role="status" className="notice">
                 {message.map(m=>t(m.key,{count:m.count})).join(" ")}
               </div>
             )}
-            <div className="game-grid pool-game-grid">
+            {refreshing?<ListSkeleton count={Math.min(6,stats.linked.length)||1}/>:<div className="game-grid pool-game-grid">
               {stats.assessments
                 .slice(
                   (Math.min(
@@ -544,7 +528,7 @@ export default function Pools({ onShare,onRegister, onEditGame, onReviewGame }: 
                     </div>
                   </article>
                 ))}
-            </div>
+            </div>}
             {!stats.linked.length && (
               <div className="panel empty">
                 <TicketCheck size={28} />
@@ -597,6 +581,7 @@ export default function Pools({ onShare,onRegister, onEditGame, onReviewGame }: 
           </div>
         </Modal>
       )}
+      {memberRemove&&pool&&<Modal title={t("Remover participante")} size="compact" close={()=>{if(!memberBusy)setMemberRemove(null);}}><p>{t("O participante perderá o acesso ao bolão. O histórico será preservado.")}</p>{memberError&&<p className="notice warning">{t("Não foi possível concluir. Confira os dados e tente novamente.")}</p>}<div className="modal-actions"><button className="secondary" disabled={memberBusy} onClick={()=>setMemberRemove(null)}>{t("Cancelar")}</button><ActionButton className="danger" busy={memberBusy} onClick={()=>void changeMembers(memberRemove)}>{t("Remover participante")}</ActionButton></div></Modal>}
     </>
   );
 }
