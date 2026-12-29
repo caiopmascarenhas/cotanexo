@@ -70,6 +70,11 @@ export const vault = createSlice({
       for (const g of Object.values(s.entities))
         if (g.poolId === a.payload) {delete g.poolId;delete g.poolAllocation;}
     },
+    deletePoolAndGames: (s, a: PayloadAction<string>) => {
+      if(!s.pools.entities[a.payload]) return;
+      adapter.removeMany(s,Object.values(s.entities).filter(g=>g.poolId===a.payload).map(g=>g.id));
+      poolAdapter.removeOne(s.pools,a.payload);
+    },
     linkPoolGames: (
       s,
       a: PayloadAction<{ poolId: string; gameIds: string[] }>,
@@ -119,6 +124,7 @@ export const {
   storageFailed,
   savePool,
   deletePool,
+  deletePoolAndGames,
   linkPoolGames,
 } = vault.actions;
 export const gameSelectors = adapter.getSelectors();

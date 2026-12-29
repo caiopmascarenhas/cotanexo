@@ -449,5 +449,11 @@
   "O bolão, seus participantes, pagamentos registrados e comprovantes originais serão preservados.": "O bolão, seus participantes, pagamentos registrados e comprovantes originais serão preservados.",
   "O bolão não está mais disponível. Feche e atualize a lista.": "O bolão não está mais disponível. Feche e atualize a lista.",
   "Não foi possível confirmar a exclusão. Tente novamente para sincronizar.": "Não foi possível confirmar a exclusão. Tente novamente para sincronizar.",
-  "{{count}} jogo(s) excluído(s) do bolão.": "{{count}} jogo(s) excluído(s) do bolão."
+  "{{count}} jogo(s) excluído(s) do bolão.": "{{count}} jogo(s) excluído(s) do bolão.",
+  "O que fazer com os jogos deste bolão?": "O que fazer com os jogos deste bolão?",
+  "Excluir bolão e jogos": "Excluir bolão e jogos",
+  "Remove também os jogos de Meus jogos e reduz o valor registrado.": "Remove também os jogos de Meus jogos e reduz o valor registrado.",
+  "Manter jogos individuais": "Manter jogos individuais",
+  "Desvincula os jogos e mantém o valor registrado na conta.": "Desvincula os jogos e mantém o valor registrado na conta.",
+  "Os participantes e o rateio do bolão serão removidos. Os arquivos originais serão preservados.": "Os participantes e o rateio do bolão serão removidos. Os arquivos originais serão preservados."
 }

@@ -449,5 +449,11 @@
   "O bolão, seus participantes, pagamentos registrados e comprovantes originais serão preservados.": "The pool, its participants, recorded payments and original receipts will be preserved.",
   "O bolão não está mais disponível. Feche e atualize a lista.": "The pool is no longer available. Close and refresh the list.",
   "Não foi possível confirmar a exclusão. Tente novamente para sincronizar.": "Could not confirm deletion. Try again to synchronize.",
-  "{{count}} jogo(s) excluído(s) do bolão.": "{{count}} game(s) deleted from the pool."
+  "{{count}} jogo(s) excluído(s) do bolão.": "{{count}} game(s) deleted from the pool.",
+  "O que fazer com os jogos deste bolão?": "What should happen to the games in this pool?",
+  "Excluir bolão e jogos": "Delete pool and games",
+  "Remove também os jogos de Meus jogos e reduz o valor registrado.": "Also removes the games from My games and reduces the recorded cost.",
+  "Manter jogos individuais": "Keep individual games",
+  "Desvincula os jogos e mantém o valor registrado na conta.": "Unlinks the games and keeps the recorded cost in the account.",
+  "Os participantes e o rateio do bolão serão removidos. Os arquivos originais serão preservados.": "Pool participants and allocations will be removed. Original files will be preserved."
 }

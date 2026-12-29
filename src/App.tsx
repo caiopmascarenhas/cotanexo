@@ -5,7 +5,7 @@ import { Preferences, usePreferences } from "./components/Preferences";
 import { Select } from "./components/Pickers";
 import ExportReports from "./components/ExportReports";
 import { formatDate } from "./domain/contests";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect,useRef } from "react";
 import {
   LayoutDashboard,
   Menu,
@@ -48,6 +48,7 @@ import {
   displayModeKeys,
   displayMode,
   money,
+  registeredCost,
   type Game,
   type Mode,
 } from "./domain/lotteries";
@@ -65,6 +66,8 @@ import CloudSettings from "./components/CloudSettings";
 import ArchiveSettings from "./components/ArchiveSettings";
 import BackupSettings from "./components/BackupSettings";
 import InstallSettings from "./components/InstallSettings";
+import {canonical} from "./services/vaultMerge";
+import {gameWritesConfirmed} from "./services/gameWrites";
 import {syncResults} from "./app/syncResults";
 import {claimDeadline,needsGameReview} from "./domain/synchronization";
 import {getArchivedFile,downloadBlob} from "./services/localVault";
@@ -153,17 +156,21 @@ export default function App({loading=false}:{loading?:boolean}) {
     [modeFilter, setModeFilter] = useState("all"),
     [search, setSearch] = useState(""),
     [listPage, setListPage] = useState(1),
-    [deleteId, setDeleteId] = useState<string | null>(null),
+    [deleteTarget, setDeleteTarget] = useState<Game | null>(null),
+    [deleteBusy,setDeleteBusy]=useState(false),[deleteError,setDeleteError]=useState(false),
+    [manualBusy,setManualBusy]=useState(false),[manualError,setManualError]=useState(false),
     [manualGame, setManualGame] = useState<Game | null>(null),
     [manualStatus, setManualStatus] = useState<"won" | "lost">("won"),
     [manualPrize, setManualPrize] = useState(""),
     [sync, setSync] = useState(false),
     [message, setMessage] = useState<{key:string;count?:number}[]>([]);
+  const previousGameIds=useRef(new Set(games.map(g=>g.id)));
+  useEffect(()=>{if(games.some(g=>!previousGameIds.current.has(g.id)))setListPage(1);previousGameIds.current=new Set(games.map(g=>g.id));},[games]);
   const won = records.filter((r) => r.a.status === "won"),
     pending = records.filter(
       (r) => r.a.status === "pending" || r.a.status === "review",
     ),
-    spent = games.reduce((s, g) => s + g.cost, 0),
+    spent = registeredCost(games),
     earned = won.reduce((s, r) => s + (r.a.prize ?? 0), 0);
   async function removeParticipant(){
     if(!memberRemove||memberBusy||!account)return;
@@ -306,7 +313,7 @@ export default function App({loading=false}:{loading?:boolean}) {
             className="icon-btn"
             title={t("Excluir")}
             aria-label={t("Excluir jogo")}
-            onClick={() => setDeleteId(g.id)}
+            onClick={() => {setDeleteError(false);setDeleteTarget(g);}}
           >
             <Trash2 size={17} />
           </button>
@@ -612,48 +619,39 @@ export default function App({loading=false}:{loading?:boolean}) {
           }}
         />
       )}
-      {deleteId && (
-        <Modal size="compact" title={t("Excluir registro?")} close={() => setDeleteId(null)}>
-          <p>
-            {t("Este jogo será removido da sua conta. O comprovante original não será afetado.")}
-          </p>
-          <div className="modal-actions">
-            <button className="secondary" onClick={() => setDeleteId(null)}>
-              {t("Cancelar")}
-            </button>
-            <button
-              className="danger"
-              onClick={() => {
-                dispatch(deleteGame(deleteId));
-                setDeleteId(null);
-              }}
-            >
-              {t("Excluir")}
-            </button>
-          </div>
-        </Modal>
-      )}
+      {deleteTarget&&<Modal size="compact" title={t("Excluir registro?")} closeDisabled={deleteBusy} close={()=>setDeleteTarget(null)}>
+        <p>{t("Este jogo será removido da sua conta. O comprovante original não será afetado.")}</p>
+        {deleteError&&<p className="error" role="alert">{t("Não foi possível confirmar a exclusão. Tente novamente para sincronizar.")}</p>}
+        <div className="modal-actions"><button className="secondary" disabled={deleteBusy} onClick={()=>setDeleteTarget(null)}>{t("Cancelar")}</button>
+        <ActionButton className="danger" busy={deleteBusy} onClick={async()=>{
+         if(deleteBusy)return;setDeleteBusy(true);setDeleteError(false);
+         try{
+          if(account&&!await account.refresh())throw Error("sync");
+          const current=store.getState().vault.entities[deleteTarget.id];
+          if(current&&canonical(current)!==canonical(deleteTarget))throw Error("concurrent change");
+          if(current)dispatch(deleteGame(deleteTarget.id));
+          if(account&&!await account.flush())throw Error("sync");
+          if(store.getState().vault.entities[deleteTarget.id])throw Error("not deleted");
+          void memberships.refresh();setDeleteTarget(null);
+         }catch{setDeleteError(true);}finally{setDeleteBusy(false);}
+        }}>{t("Excluir")}</ActionButton></div>
+      </Modal>}
       {manualGame && (
-        <Modal title={t("Conferência manual")} close={() => setManualGame(null)}>
+        <Modal title={t("Conferência manual")} closeDisabled={manualBusy} close={() => {setManualError(false);setManualGame(null);}}>
           <form
             className="form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              dispatch(
-                saveGame({
-                  ...manualGame,
-                  manual: {
-                    status: manualStatus,
-                    prize:
-                      manualStatus === "lost"
-                        ? 0
-                        : manualPrize === ""
-                          ? null
-                          : Number(manualPrize),
-                  },
-                }),
-              );
-              setManualGame(null);
+            onSubmit={async(e) => {
+              e.preventDefault();if(manualBusy)return;setManualBusy(true);setManualError(false);
+              try{
+               if(account&&!await account.refresh())throw Error("sync");
+               const current=store.getState().vault.entities[manualGame.id];
+               if(!current||current.mode!==manualGame.mode||current.contest!==manualGame.contest||current.numbers.join()!==manualGame.numbers.join()||current.extra!==manualGame.extra)throw Error("changed");
+               const updated={...current,manual:{status:manualStatus,prize:manualStatus==="lost"?0:manualPrize===""?null:Number(manualPrize)}};
+               dispatch(saveGame(updated));
+               if(account&&!await account.flush())throw Error("sync");
+               if(!gameWritesConfirmed([updated],store.getState().vault.entities))throw Error("sync");
+               setManualGame(null);
+              }catch{setManualError(true);}finally{setManualBusy(false);}
             }}
           >
             <p>
@@ -683,9 +681,8 @@ export default function App({loading=false}:{loading?:boolean}) {
                 />
               </label>
             )}
-            <button className="primary">
-              <CheckCircle2 size={18} />{" "}{t("Confirmar registro")}
-            </button>
+            {manualError&&<p role="alert" className="error">{t("Não foi possível concluir. Confira os dados e tente novamente.")}</p>}
+            <ActionButton className="primary" busy={manualBusy} type="submit"><CheckCircle2 size={18}/>{t("Confirmar registro")}</ActionButton>
           </form>
         </Modal>
       )}

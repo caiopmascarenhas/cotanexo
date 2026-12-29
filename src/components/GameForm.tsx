@@ -1,3 +1,4 @@
+import {gameWritesConfirmed} from "../services/gameWrites";
 import {Skeleton} from "./Skeleton/Skeleton";
 import {ActionButton} from "./Feedback/Feedback";
 import ParticipantForm,{type Person} from "./ParticipantForm";
@@ -122,7 +123,7 @@ export default function GameForm({ existing, initialPoolId, close }: {
     const samePool=staged.length&&staged.every(g=>g.poolId===staged[0].poolId)?staged[0].poolId:undefined;
     const target=targetPool??samePool??"";
     const targetExists=!target||pools.some(p=>p.id===target);
-    return <Modal title={items.length?common("Revisar importação"):common("Compartilhar")} close={()=>{if(!saving)setConfirmClose(true);}}>
+    return <Modal title={items.length?common("Revisar importação"):common("Compartilhar")} closeDisabled={saving} close={()=>setConfirmClose(true)}>
       <form className="form" onSubmit={async e=>{
         e.preventDefault();if(saving||detectedNames.length)return;
         setSaving(true);setSaveError(false);
@@ -133,6 +134,7 @@ export default function GameForm({ existing, initialPoolId, close }: {
           dispatch(importSnapshot({version:1,games:staged,pools:[],draws:[]}));
           const targets=staged.filter(g=>!g.poolId).map(g=>({kind:"game" as const,id:g.id}));
           if(account&&!await account.flush())throw Error("sync");
+          if(!gameWritesConfirmed(staged,store.getState().vault.entities))throw Error("concurrent change");
           if(targets.length)await inviteAfterSave(account?.flush,targets,people);
           close();
         }catch{setSaveError(true);}finally{setSaving(false);}

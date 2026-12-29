@@ -449,5 +449,11 @@
   "O bolão, seus participantes, pagamentos registrados e comprovantes originais serão preservados.": "El grupo, sus participantes, los pagos registrados y los comprobantes originales se conservarán.",
   "O bolão não está mais disponível. Feche e atualize a lista.": "El grupo ya no está disponible. Cierre y actualice la lista.",
   "Não foi possível confirmar a exclusão. Tente novamente para sincronizar.": "No se pudo confirmar la eliminación. Inténtelo de nuevo para sincronizar.",
-  "{{count}} jogo(s) excluído(s) do bolão.": "{{count}} apuesta(s) eliminada(s) del grupo."
+  "{{count}} jogo(s) excluído(s) do bolão.": "{{count}} apuesta(s) eliminada(s) del grupo.",
+  "O que fazer com os jogos deste bolão?": "¿Qué hacer con las apuestas de este grupo?",
+  "Excluir bolão e jogos": "Eliminar grupo y apuestas",
+  "Remove também os jogos de Meus jogos e reduz o valor registrado.": "También elimina las apuestas de Mis apuestas y reduce el valor registrado.",
+  "Manter jogos individuais": "Mantener apuestas individuales",
+  "Desvincula os jogos e mantém o valor registrado na conta.": "Desvincula las apuestas y mantiene el valor registrado en la cuenta.",
+  "Os participantes e o rateio do bolão serão removidos. Os arquivos originais serão preservados.": "Se eliminarán los participantes y el reparto del grupo. Se conservarán los archivos originales."
 }

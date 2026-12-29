@@ -104,11 +104,22 @@ export default function AccountWorkspace({user}:{user:User}){
    if(draft.dirty&&!offline)void request(true);
   })();
   const wake=()=>{if(initialized&&document.visibilityState==="visible")void request(true);};
+  // Realtime events are invalidation signals only; the existing revision-aware
+  // synchronization remains authoritative and preserves unsaved local changes.
+  let realtimeTimer:ReturnType<typeof setTimeout>|undefined;
+  const remoteChange=(revision:unknown)=>{
+   if(!active||!initialized||(typeof revision==="number"&&draft.revision!==null&&revision<=draft.revision))return;
+   clearTimeout(realtimeTimer);realtimeTimer=setTimeout(()=>{if(active&&initialized)void request(true);},150);
+  };
+  const channel=supabase?.channel("cotanexo-vault-"+id+"-"+crypto.randomUUID())
+   .on("postgres_changes",{event:"INSERT",schema:"public",table:"loteria_vaults",filter:"user_id=eq."+id},payload=>remoteChange(payload.new.revision))
+   .on("postgres_changes",{event:"UPDATE",schema:"public",table:"loteria_vaults",filter:"user_id=eq."+id},payload=>remoteChange(payload.new.revision))
+   .subscribe(state=>{if(state==="SUBSCRIBED"&&initialized)remoteChange(undefined);});
   const poll=setInterval(wake,15000);
   window.addEventListener("focus",wake);window.addEventListener("online",wake);document.addEventListener("visibilitychange",wake);
   const unload=(event:BeforeUnloadEvent)=>{if(draft.dirty){event.preventDefault();event.returnValue="";}};
   window.addEventListener("beforeunload",unload);
-  return()=>{active=false;clearInterval(poll);clearTimeout(timer);unsubscribe();window.removeEventListener("focus",wake);window.removeEventListener("online",wake);document.removeEventListener("visibilitychange",wake);window.removeEventListener("beforeunload",unload);flushRef.current=async()=>false;refreshRef.current=async()=>false;};
+  return()=>{active=false;clearInterval(poll);clearTimeout(realtimeTimer);if(channel)void supabase?.removeChannel(channel);clearTimeout(timer);unsubscribe();window.removeEventListener("focus",wake);window.removeEventListener("online",wake);document.removeEventListener("visibilitychange",wake);window.removeEventListener("beforeunload",unload);flushRef.current=async()=>false;refreshRef.current=async()=>false;};
  },[user.id,attempt]);
  async function logout(){await flushRef.current();const {error}=await supabase!.auth.signOut({scope:"local"});return !error;}
  if(!ready&&status==="error")return <main className="account-page"><section className="panel account-card"><h1>CotaNexo</h1><p role="status">{t("Não foi possível consultar a nuvem.")}</p><button className="primary" onClick={()=>setAttempt(x=>x+1)}>{t("Tentar novamente")}</button><ActionButton className="secondary" onClick={()=>void supabase?.auth.signOut({scope:"local"})}>{t("Sair da conta")}</ActionButton></section></main>;

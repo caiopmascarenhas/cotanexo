@@ -1,3 +1,4 @@
+import {gameWritesConfirmed} from "../services/gameWrites";
 import {useAccount} from "./AccountWorkspace";
 import {ActionButton,PaymentSwitch} from "./Feedback/Feedback";
 import {Skeleton} from "./Skeleton/Skeleton";
@@ -194,8 +195,9 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
           const poolId=fresh?.id||(pool&&pool!==NEW_POOL?pool:undefined);
           if(account&&!await account.refresh())throw Error("sync");
           if(poolId&&!fresh&&!store.getState().vault.pools.entities[poolId])throw Error("pool removed");
-          dispatch(importSnapshot({version:1,pools:fresh?[fresh]:[],draws:[],games:selected.map(r=>({...r.game!,poolId}))}));
-          for(const fp of new Set(selected.flatMap(r=>r.fingerprint?[r.fingerprint]:[]))){const file=fileMap.current.get(fp);if(file)await archiveFile(file,fp).catch(()=>{});}if(account&&!await account.flush())throw Error("sync");close();
+          const savingGames=selected.map(r=>({...r.game!,poolId}));
+          dispatch(importSnapshot({version:1,pools:fresh?[fresh]:[],draws:[],games:savingGames}));
+          for(const fp of new Set(selected.flatMap(r=>r.fingerprint?[r.fingerprint]:[]))){const file=fileMap.current.get(fp);if(file)await archiveFile(file,fp).catch(()=>{});}if(account&&!await account.flush())throw Error("sync");if(!gameWritesConfirmed(savingGames,store.getState().vault.entities))throw Error("concurrent change");close();
           }catch{setError({key:"Não foi possível concluir. Confira os dados e tente novamente."});}finally{setSaveBusy(false);}
         }}>{t("save",{count:selected.length})}</ActionButton>
       </>}

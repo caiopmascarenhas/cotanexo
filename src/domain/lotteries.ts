@@ -224,6 +224,7 @@ export function isValidDraw(d: Draw): boolean {
   );
 }
 export const key = (mode: Mode, contest: number) => contestMode(mode, contest) + ":" + contest;
+export const registeredCost=(games:readonly Game[])=>games.reduce((sum,g)=>sum+Math.round(g.cost*100),0)/100;
 export const money = (n: number) =>
   n.toLocaleString(displayLocale(), { style: "currency", currency: "BRL" });
 export const num = (n: number, mode?: Mode) =>

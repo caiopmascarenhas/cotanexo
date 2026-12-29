@@ -1,3 +1,4 @@
+import {gameWritesConfirmed} from "../services/gameWrites";
 import {useAccount} from "./AccountWorkspace";
 import {ActionButton} from "./Feedback/Feedback";
 import { formatMessage, type LocalizedMessage } from "../i18n/messages";
@@ -183,14 +184,16 @@ export default function GameEditor({
     if(!deferSave){
       setSaving(true);
       try{
+        if(account&&!await account.refresh())throw Error("sync");
+        if(games.some(g=>g.poolId&&!store.getState().vault.pools.entities[g.poolId]))throw Error("pool removed");
         if(existing&&!retryIds.includes(existing.id)){
-          if(account&&!await account.refresh())throw Error("sync");
           const current=store.getState().vault.entities[existing.id];
           if(!current||canonical(current)!==canonical(existing)){setError({key:"Este registro foi alterado em outra sessão. Reabra a edição para continuar."});return;}
         }
         setRetryIds(games.map(g=>g.id));
         dispatch(importSnapshot({version:1,games,pools:[],draws:[]}));
         if(account&&!await account.flush())throw Error("sync");
+        if(!gameWritesConfirmed(games,store.getState().vault.entities))throw Error("concurrent change");
       }
       catch{setError({key:"Não foi possível concluir. Confira os dados e tente novamente."});return;}
       finally{setSaving(false);}
@@ -340,7 +343,7 @@ export default function GameEditor({
         {pools.length > 0 && (
           <label>
             {t("pool")}
-            <Select value={poolId} onChange={(e) => setPoolId(e.target.value)}>
+            <Select value={poolId} disabled={!!initialPoolId||saving} onChange={(e) => setPoolId(e.target.value)}>
               <option value="">{t("individual")}</option>
               {pools.map((p) => (
                 <option key={p.id} value={p.id}>

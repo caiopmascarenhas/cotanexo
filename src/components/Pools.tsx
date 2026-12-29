@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import ExportReports from "./ExportReports";
 import ExcelImport from "./ExcelImport";
 import "./reportResponsive.css";
-import { useMemo, useState } from "react";
+import { useMemo, useState,useEffect,useRef } from "react";
 import {
   Users,
   Plus,
@@ -27,7 +27,6 @@ import { useAppDispatch, useAppSelector,useAppStore } from "../app/hooks";
 import {
   gameSelectors,
   poolSelectors,
-  deletePool,
   savePool,
 } from "../features/vault";
 import { divisionPercent,isManualParticipant,summarizePool, type Pool } from "../domain/pools";
@@ -41,6 +40,7 @@ import { Balls, ModeTag, Modal, Pagination } from "./Shared";
 import PoolForm from "./PoolForm";
 import PoolGameCosts from "./PoolGameCosts";
 import PoolGameRemoval from "./PoolGameRemoval";
+import DeletePool from "./DeletePool";
 import PoolLinks from "./PoolLinks";
 import PoolLedger from "./PoolLedger";
 import {syncResults} from "../app/syncResults";
@@ -85,6 +85,12 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,o
   const [message, setMessage] = useState<{key:string;count:number}[]>([]);
   const pool = selected ? v.pools.entities[selected] : undefined;
   const stats = pool ? summarizePool(pool, games, v.draws) : undefined;
+  const previousGames=useRef<{poolId:string|undefined;ids:Set<string>}>({poolId:undefined,ids:new Set()});
+  useEffect(()=>{
+   const ids=new Set(stats?.linked.map(g=>g.id)??[]);
+   if(previousGames.current.poolId===pool?.id&&[...ids].some(id=>!previousGames.current.ids.has(id)))setGamePage(1);
+   previousGames.current={poolId:pool?.id,ids};
+  },[pool?.id,games]);
   const shareBased=usesShares(pool?.contributionMode);
   const roster=stats?.historicalParticipants??[];
   const filtered = pools.filter(
@@ -573,28 +579,7 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,o
       {links && pool && (
         <PoolLinks poolId={pool.id} close={() => setLinks(false)} />
       )}
-      {remove && (
-        <Modal size="compact" title={t("Excluir bolão?")} close={() => setRemove(null)}>
-          <p>
-            {t("Os participantes e o rateio serão removidos. Os comprovantes continuarão em Meus jogos, sem vínculo com este bolão.")}
-          </p>
-          <div className="modal-actions">
-            <button className="secondary" onClick={() => setRemove(null)}>
-              {t("Cancelar")}
-            </button>
-            <button
-              className="danger"
-              onClick={() => {
-                dispatch(deletePool(remove.id));
-                setRemove(null);
-                setSelected(null);
-              }}
-            >
-              {t("Excluir bolão")}
-            </button>
-          </div>
-        </Modal>
-      )}
+      {remove&&<DeletePool pool={remove} close={()=>setRemove(null)} onDeleted={()=>{setRemove(null);setSelected(null);void memberships.refresh();}}/>}
       {gameRemovalOpen&&pool&&stats&&<PoolGameRemoval poolId={pool.id} poolName={pool.name} games={stats.linked} close={()=>setGameRemovalOpen(false)} refreshMemberships={memberships.refresh} onDeleted={count=>{setGamePage(1);setMessage([{key:"{{count}} jogo(s) excluído(s) do bolão.",count}]);}}/>}
       {costsOpen&&pool&&stats&&<PoolGameCosts poolId={pool.id} games={stats.linked} close={()=>setCostsOpen(false)}/>}
       {memberRemove&&pool&&<Modal title={t("Remover participante")} size="compact" close={()=>{if(!memberBusy)setMemberRemove(null);}}><p>{t("O participante perderá o acesso ao bolão. O histórico será preservado.")}</p>{memberError&&<p className="notice warning">{t("Não foi possível concluir. Confira os dados e tente novamente.")}</p>}<div className="modal-actions"><button className="secondary" disabled={memberBusy} onClick={()=>setMemberRemove(null)}>{t("Cancelar")}</button><ActionButton className="danger" busy={memberBusy} onClick={()=>void changeMembers(memberRemove)}>{t("Remover participante")}</ActionButton></div></Modal>}
