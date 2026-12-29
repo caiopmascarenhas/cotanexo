@@ -35,5 +35,8 @@
   "legacyEqual": "Contribuição igual · prêmio por cotas",
   "legacyCustom": "Contribuição personalizada · prêmio por cotas",
   "memberCount": "{{count}} participante(s)",
-  "includeOrganizer": "Incluir você no rateio"
+  "includeOrganizer": "Incluir você no rateio",
+  "addManual": "Adicionar participante manualmente",
+  "manualBadge": "Cadastro manual",
+  "manualHint": "Adicione pessoas sem conta no CotaNexo. Elas participam do rateio, mas não recebem convites."
 }

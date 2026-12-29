@@ -413,5 +413,7 @@
   "{{count}} participante(s)": "{{count}} participant(s)",
   "Percentual": "Percentage",
   "Participação histórica": "Historical participation",
-  "Nenhum participante. Adicione as pessoas que fazem parte do bolão.": "No participants. Add the people in the pool."
+  "Nenhum participante. Adicione as pessoas que fazem parte do bolão.": "No participants. Add the people in the pool.",
+  "Cadastro manual": "Manual entry",
+  "Nenhum amigo disponível. Adicione participantes manualmente ou vincule amigos.": "No friends available. Add participants manually or connect with friends."
 }

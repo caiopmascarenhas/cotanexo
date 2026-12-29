@@ -30,7 +30,7 @@ import {
   deletePool,
   savePool,
 } from "../features/vault";
-import { divisionPercent,summarizePool, type Pool } from "../domain/pools";
+import { divisionPercent,isManualParticipant,summarizePool, type Pool } from "../domain/pools";
 import {divisionLabel,usesShares} from "../domain/poolDivision";
 import "./poolDivision.css";
 import { key, money, translateAssessmentDetail, type Game } from "../domain/lotteries";
@@ -393,6 +393,7 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,o
                         </span>
                         <span>
                           <b>{p.name}</b>
+                          {isManualParticipant(p)&&<span className="status manual-participant-badge">{t("Cadastro manual")}</span>}
                           {(()=>{const email=memberships.friends.find(f=>f.id===p.id)?.email.toLowerCase();const invite=invitesFor(memberships.items,{kind:"pool",id:pool.id}).find(i=>i.recipient_email.toLowerCase()===email);return <MemberStatus paid={p.contributionPaid} status={invite?.status}/>;})()}
                           {pool.participants.some(m=>m.id===p.id)?<><PaymentSwitch checked={p.contributionPaid} disabled={memberBusy} label={t("Pagamento confirmado")} onChange={paid=>void changeMembers(p.id,paid)}/>
                           <button type="button" className="text-btn friend-remove" disabled={memberBusy} onClick={()=>{setMemberRemove(p.id);setMemberError(false);}}><Trash2 size={14}/>{t("Remover participante")}</button></>:<small>{t("Participação histórica")}</small>}

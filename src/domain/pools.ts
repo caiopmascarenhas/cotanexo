@@ -43,6 +43,11 @@ export const poolSchema = z
 export type Participant = z.infer<typeof participantSchema>;
 export type Pool = z.infer<typeof poolSchema>;
 
+// Manual participants have no account or invitation relationship. Their ID is
+// stable across edits, backups and synchronization.
+export const newManualParticipant=(name=""):Participant=>({id:"manual:"+crypto.randomUUID(),name,shares:1,contributionPaid:false});
+export const isManualParticipant=(p:Pick<Participant,"id">)=>p.id.startsWith("manual:");
+
 // The numeric share fields remain in the persisted contract for older backups
 // and invitation RPCs. In non-share modes they are internal placeholders.
 export function divisionFields(mode:DivisionMode,totalShares:number,participants:Participant[]){

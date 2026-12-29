@@ -3,3 +3,8 @@
 .selected-member-fields{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:12px;margin-top:4px;min-width:0}
 .selected-member-fields .payment-switch{border-top:0;padding-top:0}
 .participant-editor .selected-member-fields input[type=number]{max-width:100%}
+
+.manual-participant-add{display:grid;gap:7px;min-width:0}
+.manual-participant-add button{width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.manual-participant-add svg{flex:none}
+.manual-participant-badge{width:fit-content;max-width:100%;white-space:normal}

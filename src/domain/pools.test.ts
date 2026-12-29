@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { allocateCents, divisionFields, divisionPercent, poolSchema, summarizePool, type Pool } from "./pools";
+import { allocateCents, divisionFields, divisionPercent, isManualParticipant,newManualParticipant,poolSchema, summarizePool, type Pool } from "./pools";
 import type { Game, Draw } from "./lotteries";
 const a = { id: "a", name: "A", shares: 2, contributionPaid: false };
 const b = { id: "b", name: "B", shares: 1, contributionPaid: false };
@@ -132,5 +132,24 @@ describe("divisão unificada do custo e do prêmio",()=>{
   const s=summarizePool(custom,[game],draws);
   expect(s.contribution.unassigned).toBe(1200);
   expect(s.payout.unassigned).toBe(10000);
+ });
+});
+
+describe("participantes sem conta",()=>{
+ it("gera IDs distintos e persistentes sem e-mail ou convite",()=>{
+  const first=newManualParticipant("  Ana  "),second=newManualParticipant("João");
+  expect(isManualParticipant(first)).toBe(true);
+  expect(first.id).not.toBe(second.id);
+  expect(first).not.toHaveProperty("email");
+  expect(poolSchema.parse({...pool,...divisionFields("equal_split",0,[first,second])}).participants[0]).toEqual({...first,name:"Ana"});
+  expect(poolSchema.safeParse({...pool,...divisionFields("equal_split",0,[newManualParticipant(" ")])}).success).toBe(false);
+ });
+ it("inclui pessoas sem conta no mesmo cálculo e registra seus pagamentos",()=>{
+  const manual={...newManualParticipant("Ana"),contributionPaid:true};
+  const saved=poolSchema.parse({...pool,...divisionFields("equal_split",0,[a,manual])});
+  const s=summarizePool(saved,[game],{"megasena:1":draw});
+  expect(s.contribution.byParticipant[manual.id]).toBe(600);
+  expect(s.payout.byParticipant[manual.id]).toBe(5000);
+  expect(s.historicalParticipants.find(p=>p.id===manual.id)?.contributionPaid).toBe(true);
  });
 });

@@ -35,5 +35,8 @@
   "legacyEqual": "Equal contribution · prize by shares",
   "legacyCustom": "Custom contribution · prize by shares",
   "memberCount": "{{count}} participant(s)",
-  "includeOrganizer": "Include yourself in the split"
+  "includeOrganizer": "Include yourself in the split",
+  "addManual": "Add participant manually",
+  "manualBadge": "Manual entry",
+  "manualHint": "Add people without a CotaNexo account. They are included in the split but do not receive invitations."
 }

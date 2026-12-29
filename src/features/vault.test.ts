@@ -21,6 +21,7 @@ import {
 import {persistDraft,readDraft} from "../services/accountDraft";
 async function savedSnapshot(){const v=store.getState().vault;const snapshot=snapshotSchema.parse({version:1,games:gameSelectors.selectAll(v),pools:poolSelectors.selectAll(v.pools),draws:Object.values(v.draws)});expect(await persistDraft("owner-a",{snapshot,revision:1,dirty:true})).toBe(true);expect(await readDraft("owner-b")).toBeNull();expect(data.has(STORAGE)).toBe(false);return (await readDraft("owner-a"))!.snapshot;}
 import type { Game } from "../domain/lotteries";
+import {newManualParticipant,divisionFields} from "../domain/pools";
 const game: Game = {
   id: "abc",
   mode: "megasena",
@@ -106,6 +107,12 @@ describe("persistência de bolões", () => {
     const snap=await savedSnapshot();
     expect(snap.games[0].poolAllocation?.contributionMode).toBe("equal_split");
     expect(snap.pools[0].contributionMode).toBe("custom_split");
+  });
+  it("salva e recupera participante manual no snapshot da conta",async()=>{
+    const manual={...newManualParticipant("Participante sem cadastro"),contributionPaid:true};
+    store.dispatch(savePool({...p,...divisionFields("equal_split",0,[manual])}));
+    const snap=await savedSnapshot();
+    expect(snap.pools[0].participants).toEqual([manual]);
   });
   it("excluir bolão desvincula, mas não apaga comprovante", async () => {
     store.dispatch(savePool(p));

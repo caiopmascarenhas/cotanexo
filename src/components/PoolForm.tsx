@@ -6,10 +6,10 @@ import { formatMessage, type LocalizedMessage } from "../i18n/messages";
 import {useTranslation} from "react-i18next";
 import "../screens/Pools/Form/Form.i18n";
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Trash2,UserRoundPlus } from "lucide-react";
 import { Modal } from "./Shared";
 import { Select } from "./Pickers";
-import { divisionFields,poolSchema, type Pool, type Participant } from "../domain/pools";
+import { divisionFields,isManualParticipant,newManualParticipant,poolSchema, type Pool, type Participant } from "../domain/pools";
 import { useAppDispatch,useAppStore } from "../app/hooks";
 import {EMPTY_SNAPSHOT,mergeVault} from "../services/vaultMerge";
 import { savePool } from "../features/vault";
@@ -41,11 +41,13 @@ export default function PoolForm({
     pool?.participants ?? [],
   );
   const [error, setError] = useState<LocalizedMessage | null>(null);
+  const [newManualId,setNewManualId]=useState<string>();
   const shareBased=usesShares(contributionMode);
   const custom=isCustom(contributionMode);
   const total = participants.reduce((s,p)=>s+p.shares,0);
   const ownerId=account?"owner:"+account.user.id:undefined;
   const ownerName=String(account?.user.user_metadata?.nickname||account?.user.user_metadata?.name||account?.user.email||"").slice(0,100);
+  const addManual=()=>{if(busy||participants.length>=500)return;const p=newManualParticipant();setParticipants(old=>old.length>=500?old:[...old,p]);setNewManualId(p.id);};
   const remove=(id:string)=>{setParticipants(old=>old.filter(m=>m.id!==id));setPeople(old=>old.filter(p=>p.id!==id));};
   const add=(id:string,name:string)=>setParticipants(old=>old.some(p=>p.id===id)?old:[...old,{id,name,shares:1,contributionPaid:false}]);
   const update = (id: string, patch: Partial<Participant>) =>
@@ -132,7 +134,15 @@ export default function PoolForm({
           }}
           beforeList={ownerId&&<div className="participant-editor friend-select"><label className="check-label"><input type="checkbox" checked={participants.some(p=>p.id===ownerId)} onChange={e=>e.target.checked?add(ownerId,ownerName):remove(ownerId)}/><span className="friends-info">{t("includeOrganizer")}</span></label>{participants.find(p=>p.id===ownerId)&&<div className="selected-member-fields">{details(participants.find(p=>p.id===ownerId)!)}</div>}</div>}
           selectedContent={memberId=>{const p=participants.find(m=>m.id===memberId);return p?details(p):null;}}
-          unlistedContent={friendIds=>participants.filter(p=>p.id!==ownerId&&!friendIds.includes(p.id)).map(p=><div className="participant-editor" key={p.id}><div className="spread"><b>{p.name}</b><button type="button" className="icon-btn" aria-label={t("label11")+p.name} onClick={()=>remove(p.id)}><Trash2 size={17}/></button></div>{details(p)}</div>)}
+          unlistedContent={friendIds=>participants.filter(p=>p.id!==ownerId&&!friendIds.includes(p.id)).map(p=><div className="participant-editor" key={p.id}>
+            <div className="spread">
+              {isManualParticipant(p)?<span className="status">{t("manualBadge")}</span>:<b>{p.name}</b>}
+              <button type="button" className="icon-btn" disabled={busy} aria-label={t("label11")+(p.name||t("manualBadge"))} onClick={()=>remove(p.id)}><Trash2 size={17}/></button>
+            </div>
+            {isManualParticipant(p)&&<label>{t("label12")}<input required maxLength={100} autoFocus={p.id===newManualId} value={p.name} disabled={busy} placeholder={t("label13")} onChange={e=>update(p.id,{name:e.target.value})}/></label>}
+            {details(p)}
+          </div>)}
+          afterList={<div className="manual-participant-add"><button type="button" className="secondary wide" disabled={busy||participants.length>=500} onClick={addManual}><UserRoundPlus size={18}/>{t("addManual")}</button><small>{t("manualHint")}</small></div>}
         />
         <label>
           {t("label17")}

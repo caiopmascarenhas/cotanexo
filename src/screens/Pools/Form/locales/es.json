@@ -35,5 +35,8 @@
   "legacyEqual": "Aportación igual · premio por cuotas",
   "legacyCustom": "Aportación personalizada · premio por cuotas",
   "memberCount": "{{count}} participante(s)",
-  "includeOrganizer": "Incluirte en el reparto"
+  "includeOrganizer": "Incluirte en el reparto",
+  "addManual": "Añadir participante manualmente",
+  "manualBadge": "Registro manual",
+  "manualHint": "Añade personas sin cuenta en CotaNexo. Participan en el reparto, pero no reciben invitaciones."
 }

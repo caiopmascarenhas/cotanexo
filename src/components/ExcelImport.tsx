@@ -11,7 +11,7 @@ import { Select, DateField } from "./Pickers";
 import { useAppDispatch, useAppSelector } from "../app/hooks";
 import { poolSelectors, importSnapshot, gameSelectors } from "../features/vault";
 import { modes, modeKeys, money, key, displayMode, type Mode } from "../domain/lotteries";
-import { divisionFields,poolSchema, type Participant } from "../domain/pools";
+import { divisionFields,newManualParticipant,poolSchema, type Participant } from "../domain/pools";
 import { downloadTemplate, readExcel, completeExcelRow, parseAmount, type ExcelRow, type ExcelDraft } from "../services/excelImport";
 import { gameSignature } from "../domain/importIdentity";
 import { archiveFile,fileFingerprint } from "../services/localVault";
@@ -21,7 +21,7 @@ import ContestBrowser, { useLatestContest } from "./ContestBrowser";
 import { useGetDrawQuery } from "../services/lotteryApi";
 import "./reportResponsive.css";
 
-const newPerson = (name = ""): Participant => ({id:crypto.randomUUID(),name,shares:1,contributionPaid:false});
+const newPerson = newManualParticipant;
 const NEW_POOL = "__new__";
 function ImportContest({mode,contest,setContest}: {mode:Mode;contest:number;setContest:(n:number,date:string)=>void}) {
   const {t} = useTranslation("screens.games.importExcel");

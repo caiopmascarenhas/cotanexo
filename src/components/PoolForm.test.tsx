@@ -3,7 +3,7 @@ import {renderToStaticMarkup} from "react-dom/server";
 import {Provider} from "react-redux";
 import i18n from "../i18n";
 import {store} from "../app/store";
-import type {Pool} from "../domain/pools";
+import {newManualParticipant,type Pool} from "../domain/pools";
 import PoolForm from "./PoolForm";
 vi.mock("./Modal/Modal",()=>({default:({children}:{children:React.ReactNode})=><div>{children}</div>}));
 const base:Pool={id:"pool",name:"Grupo",totalShares:10,participants:[{id:"member",name:"Amigo",shares:1,contributionPaid:false,contributionWeight:1000}],note:"",createdAt:"2026-12-28"};
@@ -13,6 +13,7 @@ describe("campos específicos da divisão do bolão",()=>{
   await i18n.changeLanguage("pt-BR");
   const markup=html();
   expect(markup).toContain("Igual por participante");
+  expect(markup).toContain("Adicionar participante manualmente");
   expect(markup).not.toContain("Total de cotas do comprovante");
   expect(markup.match(/>Participantes<\/h3>/g)).toHaveLength(1);
  });
@@ -26,5 +27,15 @@ describe("campos específicos da divisão do bolão",()=>{
   expect(markup).toContain("Valor de referência (R$)");
   expect(markup).not.toContain("Total de cotas do comprovante");
   expect(markup).toContain("Pagamento confirmado");
+ });
+ it.each(["equal_split","shares","custom_split"] as const)("permite editar um participante manual no modo %s",mode=>{
+  const manual={...newManualParticipant("Pessoa sem conta"),contributionWeight:1000};
+  const markup=html({...base,contributionMode:mode,participants:[manual]});
+  expect(markup).toContain("Cadastro manual");
+  expect(markup).toContain('value="Pessoa sem conta"');
+  expect(markup).toContain('placeholder="Nome ou apelido"');
+  expect(markup).toContain("Pagamento confirmado");
+  expect(markup).toContain("Remover participante Pessoa sem conta");
+  expect(markup).not.toContain('type="email"');
  });
 });
