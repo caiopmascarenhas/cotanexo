@@ -8,10 +8,10 @@ vi.stubGlobal("localStorage", {
 import { store } from "../app/store";
 import {
   saveGame,
+  saveDraw,
   deleteGame,
   deleteGames,
   savePool,
-  savePoolAndApplyCurrentAllocation,
   deletePool,
   linkPoolGames,
   gameSelectors,
@@ -21,8 +21,8 @@ import {
 } from "./vault";
 import {persistDraft,readDraft} from "../services/accountDraft";
 async function savedSnapshot(){const v=store.getState().vault;const snapshot=snapshotSchema.parse({version:1,games:gameSelectors.selectAll(v),pools:poolSelectors.selectAll(v.pools),draws:Object.values(v.draws)});expect(await persistDraft("owner-a",{snapshot,revision:1,dirty:true})).toBe(true);expect(await readDraft("owner-b")).toBeNull();expect(data.has(STORAGE)).toBe(false);return (await readDraft("owner-a"))!.snapshot;}
-import type { Game } from "../domain/lotteries";
-import {newManualParticipant,divisionFields} from "../domain/pools";
+import type { Game,Draw } from "../domain/lotteries";
+import {newManualParticipant,divisionFields,summarizePool} from "../domain/pools";
 const game: Game = {
   id: "abc",
   mode: "megasena",
@@ -79,17 +79,41 @@ describe("persistência de bolões", () => {
     store.dispatch(deletePool(p.id));
     data.clear();
   });
-  it("recalcula o rateio dos jogos existentes somente quando solicitado",async()=>{
-    const first={...p,contributionMode:"equal_split" as const};
+  it("recalcula automaticamente jogos sem resultado ao incluir e remover participantes",async()=>{
+    const first={...p,contributionMode:"equal_split" as const,totalShares:1};
     store.dispatch(savePool(first));
-    store.dispatch(saveGame({...game,poolId:p.id}));
-    const next={...first,participants:[...first.participants,newManualParticipant("Novo")]};
+    // Include an allocation left behind by the previous app behavior.
+    store.dispatch(saveGame({...game,poolId:p.id,poolAllocation:{totalShares:1,contributionMode:"equal_split",participants:first.participants}}));
+    const added=newManualParticipant("Novo");
+    const next={...first,participants:[...first.participants,added]};
     store.dispatch(savePool(next));
-    expect(store.getState().vault.entities[game.id].poolAllocation?.participants).toEqual(first.participants);
-    store.dispatch(savePoolAndApplyCurrentAllocation(next));
-    const snapshot=await savedSnapshot();
+    let snapshot=await savedSnapshot();
     expect(snapshot.games[0].poolAllocation).toBeUndefined();
-    expect(snapshot.pools[0].participants).toEqual(next.participants);
+    expect(summarizePool(snapshot.pools[0],snapshot.games,{}).contribution.byParticipant).toEqual({p:300,[added.id]:300});
+    store.dispatch(savePool({...next,participants:[added]}));
+    snapshot=await savedSnapshot();
+    expect(summarizePool(snapshot.pools[0],snapshot.games,{}).contribution.byParticipant).toEqual({[added.id]:600});
+    expect(snapshot.pools[0].totalShares).toBe(1);
+  });
+  it("preserva os jogos já sorteados, conferidos e os pagamentos, e recalcula somente os jogos em aberto",async()=>{
+    const first={...p,contributionMode:"equal_split" as const,totalShares:1,participants:[{...p.participants[0],contributionPaid:true}],transactions:[{id:"payment",participantId:"p",participantName:"Teste",kind:"contribution" as const,amountCents:300,date:"2026-12-28",note:""}]};
+    const drawn={...game,id:"drawn",contest:7983,poolId:p.id},manual={...game,id:"manual",poolId:p.id,manual:{status:"lost" as const,prize:0}},open={...game,poolId:p.id};
+    const result:Draw={mode:"megasena",contest:7983,date:"2026-12-28",numbers:[1,2,3,4,5,6],second:[],prizes:[],nextDate:"",nextPrize:0,accumulated:false,extra:"",source:"caixa",updatedAt:"2026-12-28"};
+    try{
+      store.dispatch(savePool(first));
+      for(const g of [drawn,manual,open])store.dispatch(saveGame(g));
+      store.dispatch(saveDraw(result));
+      const added=newManualParticipant("Novo");
+      store.dispatch(savePool({...first,participants:[...first.participants,added]}));
+      const snapshot=await savedSnapshot();
+      expect(snapshot.games.find(g=>g.id==="drawn")?.poolAllocation?.participants).toEqual(first.participants);
+      expect(snapshot.games.find(g=>g.id==="manual")?.poolAllocation?.participants).toEqual(first.participants);
+      expect(snapshot.games.find(g=>g.id===open.id)?.poolAllocation).toBeUndefined();
+      expect(snapshot.pools[0].transactions).toEqual(first.transactions);
+      expect(snapshot.pools[0].participants[0].contributionPaid).toBe(true);
+      store.dispatch(savePool({...snapshot.pools[0],participants:[added]}));
+      expect(store.getState().vault.entities.drawn.poolAllocation?.participants).toEqual(first.participants);
+    }finally{store.dispatch(deleteGames(["drawn","manual"]));}
   });
   it("aceita snapshots legados sem bolões", () =>
     expect(
@@ -137,7 +161,7 @@ describe("persistência de bolões", () => {
   it("persiste a divisão antiga no comprovante quando o modo do bolão muda",async()=>{
     const original={...p,contributionMode:"equal_split" as const,totalShares:1};
     store.dispatch(savePool(original));
-    store.dispatch(saveGame({...game,poolId:p.id}));
+    store.dispatch(saveGame({...game,poolId:p.id,manual:{status:"lost",prize:0}}));
     store.dispatch(savePool({...original,contributionMode:"custom_split",participants:[{...p.participants[0],contributionWeight:100}]}));
     const snap=await savedSnapshot();
     expect(snap.games[0].poolAllocation?.contributionMode).toBe("equal_split");

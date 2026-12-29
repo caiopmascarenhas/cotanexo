@@ -12,7 +12,8 @@ import {
   type Draw,
 } from "../domain/lotteries";
 import { lotteryApi } from "../services/lotteryApi";
-import { poolSchema, type Pool } from "../domain/pools";
+import { poolSchema, allocationShape, reconcilePoolAllocation, type Pool } from "../domain/pools";
+import {usesShares} from "../domain/poolDivision";
 const poolAdapter = createEntityAdapter<Pool>({
   sortComparer: (a, b) => b.createdAt.localeCompare(a.createdAt),
 });
@@ -55,19 +56,16 @@ export const vault = createSlice({
     deleteGame: adapter.removeOne,
     deleteGames: adapter.removeMany,
     savePool: (s, a: PayloadAction<Pool>) => {
-      const old=s.pools.entities[a.payload.id];
-      if(old&&old.participants.length){
-        const shape=(p:Pool)=>JSON.stringify([p.totalShares,p.contributionMode,p.participants.map(m=>[m.id,m.shares,m.contributionWeight])]);
-        if(shape(old)!==shape(a.payload)){
-          for(const g of Object.values(s.entities))if(g.poolId===old.id&&!g.poolAllocation)
-            g.poolAllocation={totalShares:old.totalShares,participants:old.participants.map(p=>({...p})),contributionMode:old.contributionMode};
+      const next=usesShares(a.payload.contributionMode)?a.payload:{...a.payload,totalShares:Math.max(1,a.payload.participants.length)};
+      const old=s.pools.entities[next.id];
+      if(old&&allocationShape(old)!==allocationShape(next)){
+        for(const g of Object.values(s.entities))if(g.poolId===old.id){
+          const reconciled=reconcilePoolAllocation(g,old,s.draws);
+          if(reconciled.poolAllocation)g.poolAllocation=reconciled.poolAllocation;
+          else delete g.poolAllocation;
         }
       }
-      poolAdapter.upsertOne(s.pools, a.payload);
-    },
-    savePoolAndApplyCurrentAllocation:(s,a:PayloadAction<Pool>)=>{
-      poolAdapter.upsertOne(s.pools,a.payload);
-      for(const g of Object.values(s.entities))if(g.poolId===a.payload.id)delete g.poolAllocation;
+      poolAdapter.upsertOne(s.pools,next);
     },
     deletePool: (s, a: PayloadAction<string>) => {
       poolAdapter.removeOne(s.pools, a.payload);
@@ -127,7 +125,6 @@ export const {
   hydrateSnapshot,
   storageFailed,
   savePool,
-  savePoolAndApplyCurrentAllocation,
   deletePool,
   deletePoolAndGames,
   linkPoolGames,

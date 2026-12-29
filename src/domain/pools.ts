@@ -1,7 +1,7 @@
 import { translate } from "../i18n/format";
 import { z } from "zod";
 import {divisionModes,usesShares,isCustom,type DivisionMode} from "./poolDivision";
-import { assess, key, type Draw, type Game } from "./lotteries";
+import { assess, key, isValidDraw, contestMode, type Draw, type Game } from "./lotteries";
 
 const sharesSchema = z.number().int().positive().max(1000000);
 export const participantSchema = z.object({
@@ -62,6 +62,23 @@ export function divisionPercent(pool:Pick<Pool,"totalShares"|"participants"|"con
   return total?100*(p.contributionWeight??0)/total:0;
  }
  return 100*p.shares/pool.totalShares;
+}
+
+// Rateio follows the live roster until the result is known. Once drawn or
+// manually confirmed, keep the allocation agreed before the roster changed.
+export function allocationShape(pool:Pool){
+ return JSON.stringify([usesShares(pool.contributionMode)?pool.totalShares:null,pool.contributionMode??"shares",pool.participants.map(p=>[p.id,p.shares,p.contributionWeight??null])]);
+}
+export function allocationLocked(game:Game,draws:Record<string,Draw>){
+ const draw=draws[key(game.mode,game.contest)];
+ return !!(game.manual||game.claimedAt||draw&&contestMode(draw.mode,draw.contest)===contestMode(game.mode,game.contest)&&draw.contest===game.contest&&isValidDraw(draw));
+}
+export function reconcilePoolAllocation(game:Game,old:Pool,draws:Record<string,Draw>):Game{
+ if(allocationLocked(game,draws)){
+  return game.poolAllocation?game:{...game,poolAllocation:{totalShares:old.totalShares,participants:old.participants.map(p=>({...p})),contributionMode:old.contributionMode}};
+ }
+ const {poolAllocation:_,...live}=game;
+ return live;
 }
 
 export const cents = (amount: number) => Math.round(amount * 100);

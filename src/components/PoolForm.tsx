@@ -10,9 +10,9 @@ import { Trash2,UserRoundPlus } from "lucide-react";
 import { Modal } from "./Shared";
 import { Select } from "./Pickers";
 import { divisionFields,isManualParticipant,newManualParticipant,poolSchema, type Pool, type Participant } from "../domain/pools";
-import { useAppDispatch,useAppStore,useAppSelector } from "../app/hooks";
+import { useAppDispatch,useAppStore } from "../app/hooks";
 import {EMPTY_SNAPSHOT,mergeVault} from "../services/vaultMerge";
-import { savePool,savePoolAndApplyCurrentAllocation } from "../features/vault";
+import { savePool } from "../features/vault";
 import {usesShares,isCustom,type DivisionMode} from "../domain/poolDivision";
 import "./poolDivision.css";
 import "./manualParticipants.css";
@@ -33,12 +33,10 @@ export default function PoolForm({
 }) {
   const {t}=useTranslation("screens.pools.form");
   const {t:common}=useTranslation();
-  const [applyExisting,setApplyExisting]=useState(false);
   const [originalPool]=useState(pool);
   const dispatch = useAppDispatch();
   const store=useAppStore();
   const account=useAccount();
-  const hasLinkedGames=useAppSelector(s=>!!pool&&Object.values(s.vault.entities).some(g=>g.poolId===pool.id));
   const [busy,setBusy]=useState(false);
   const [id]=useState(()=>pool?.id??crypto.randomUUID());
   const [people,setPeople]=useState<Person[]>([]);
@@ -100,7 +98,7 @@ export default function PoolForm({
               if(!merged.snapshot.pools.length||merged.conflicts){setError({key:"Este registro foi alterado em outra sessão. Reabra a edição para continuar."});return;}
               candidate=merged.snapshot.pools[0];
             }
-            dispatch(applyExisting&&pool?savePoolAndApplyCurrentAllocation(candidate):savePool(candidate));
+            dispatch(savePool(candidate));
             if(account&&!await account.flush())throw Error("sync");
             const current=store.getState().vault.pools.entities[id];
             if(!current||candidate.participants.some(p=>!current.participants.some(m=>m.id===p.id&&m.name===p.name&&m.contributionPaid===p.contributionPaid&&m.shares===p.shares&&m.contributionWeight===p.contributionWeight))||originalPool?.participants.some(p=>!candidate.participants.some(m=>m.id===p.id)&&current.participants.some(m=>m.id===p.id)))throw Error("removed");
@@ -150,7 +148,6 @@ export default function PoolForm({
           selectedContent={memberId=>{const p=participants.find(m=>m.id===memberId);return p?details(p):null;}}
           unlistedContent={friendIds=>participants.filter(p=>!isManualParticipant(p)&&p.id!==ownerId&&!friendIds.includes(p.id)).map(p=><div className="participant-editor" key={p.id}><div className="spread"><b>{p.name}</b><button type="button" className="icon-btn" disabled={busy} aria-label={t("label11")+p.name} onClick={()=>remove(p.id)}><Trash2 size={17}/></button></div>{details(p)}</div>)}
         /></section>
-        {hasLinkedGames&&<label className="check-label"><input type="checkbox" checked={applyExisting} disabled={busy} onChange={e=>setApplyExisting(e.target.checked)}/>{common("Recalcular o rateio dos jogos já vinculados")}</label>}
         {!participantsOnly&&<>
         <label>
           {t("label17")}
@@ -164,7 +161,7 @@ export default function PoolForm({
         </label>
         <label>{t("agreement")}<textarea rows={4} maxLength={5000} value={agreement} onChange={e=>setAgreement(e.target.value)}/></label>
         </>}
-        {pool&&<small>{applyExisting?common("O rateio de todos os jogos do bolão será recalculado; os pagamentos registrados serão preservados."):t("historyHint")}</small>}
+        {pool&&<small>{t("historyHint")}</small>}
         {error && (
           <p role="alert" className="error">
             {formatMessage(error)}

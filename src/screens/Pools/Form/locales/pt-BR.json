@@ -28,7 +28,7 @@
   "weight": "Valor de referência (R$)",
   "customError": "Informe todos os valores de referência e ao menos um valor positivo. No modo anterior por cotas, atribua também todas as cotas.",
   "agreement": "Acordo do bolão",
-  "historyHint": "Mudanças na forma de divisão ou nos participantes preservam o rateio dos comprovantes anteriores.",
+  "historyHint": "O rateio dos jogos sem resultado é recalculado automaticamente. Jogos já sorteados e pagamentos registrados são preservados.",
   "equalHint": "Todos os participantes cadastrados dividem igualmente o custo e o prêmio. Não é necessário informar cotas.",
   "sharesHint": "Informe as cotas do comprovante e de cada participante. Custo e prêmio são proporcionais às cotas.",
   "legacyHint": "Regra anterior: o custo segue a contribuição escolhida e o prêmio segue as cotas. Selecione outro modo para alterar a regra dos próximos jogos.",

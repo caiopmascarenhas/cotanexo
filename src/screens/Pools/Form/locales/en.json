@@ -28,7 +28,7 @@
   "weight": "Reference amount (R$)",
   "customError": "Enter every reference amount and at least one positive amount. In legacy share mode, assign all shares as well.",
   "agreement": "Pool agreement",
-  "historyHint": "Changes to the split or participants preserve allocations for previous receipts.",
+  "historyHint": "Allocation of games without a result is recalculated automatically. Drawn games and recorded payments are preserved.",
   "equalHint": "Registered participants split cost and prize equally. No shares are needed.",
   "sharesHint": "Enter the receipt shares and each participant’s shares. Cost and prize are proportional to shares.",
   "legacyHint": "Previous rule: cost uses the chosen contribution and prize uses shares. Choose another mode to change the rule for future games.",

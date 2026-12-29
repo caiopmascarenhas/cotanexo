@@ -28,7 +28,7 @@
   "weight": "Importe de referencia (R$)",
   "customError": "Indica todos los importes de referencia y al menos uno positivo. En el modo anterior por cuotas, asigna también todas las cuotas.",
   "agreement": "Acuerdo del grupo",
-  "historyHint": "Los cambios en el reparto o participantes conservan el reparto de comprobantes anteriores.",
+  "historyHint": "El reparto de juegos sin resultado se recalcula automáticamente. Se conservan los juegos ya sorteados y los pagos registrados.",
   "equalHint": "Los participantes registrados reparten el coste y el premio por igual. No hacen falta cuotas.",
   "sharesHint": "Indica las cuotas del comprobante y de cada persona. Coste y premio son proporcionales a las cuotas.",
   "legacyHint": "Regla anterior: el coste sigue la aportación elegida y el premio sigue las cuotas. Elige otro modo para los próximos juegos.",
