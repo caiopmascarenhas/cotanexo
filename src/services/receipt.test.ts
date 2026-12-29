@@ -39,3 +39,56 @@ it("não estima valor quando faltam linhas", () => {
 it("não mistura concursos encontrados nas colunas da tabela", () => {
   expect(parseReceipt("Mega-Sena Concurso\nLinhas da tabela: 2\n01 02 03 04 05 06 3099\n07 08 09 10 11 12 3100","megasena").ambiguous).toBe(true);
 });
+
+describe("comprovante individual da Caixa", () => {
+  // Synthetic receipt fixture: no names, documents, or real receipt data.
+  const dezenas = Array.from({length:50},(_,i)=>i*2);
+  const display = (values:number[]) => values.map(n=>String(n).padStart(2,"0"));
+  const rows = (values:number[]) => [
+    display(values.slice(0,22)).join(" | ")+" |",
+    display(values.slice(22,44)).join(" | ")+" |",
+    display(values.slice(44)).join(" | "),
+  ].join("\n");
+  const receipt = (numbers:string) => [
+    "Comprovante de Aposta Lotomania",
+    "Hora da aposta: 12:00:00   Data da compra: 01/01/2026",
+    "Valor da aposta: R$ 3,00  Hora da compra: 12:00:00",
+    "Modalidade: Lotomania   Concurso: 3000",
+    "Seus Números:",
+    numbers,
+    "0800 726 0101   4004 0104",
+    "Página: 1 de 1",
+  ].join("\n");
+
+  it("reúne as 50 dezenas quebradas em três linhas sem descartar a dezena 00",()=>{
+    expect(parseReceipt(receipt(rows(dezenas)),"megasena")).toEqual({
+      mode:"lotomania",contest:"3000",rows:[dezenas.join(" ")],purchaseDate:"2026-01-01",unitCost:"3",
+    });
+  });
+  it("aceita separadores compactos e números na mesma linha do título",()=>{
+    const input=receipt(display(dezenas).join("|")).replace("Seus Números:\n","Seus Números: ");
+    expect(parseReceipt(input,"megasena").rows).toEqual([dezenas.join(" ")]);
+  });
+  it("reúne fragmentos numéricos da Lotomania também quando o OCR omite as barras",()=>{
+    expect(parseReceipt(receipt(rows(dezenas).replace(/\|/g,"")),"megasena").rows).toEqual([dezenas.join(" ")]);
+  });
+  it("não completa, trunca ou aceita dezenas repetidas",()=>{
+    for(const invalid of [dezenas.slice(0,-1),[...dezenas,99],[...dezenas.slice(0,-1),0]]) {
+      expect(parseReceipt(receipt(rows(invalid)),"megasena").rows).toEqual([]);
+    }
+  });
+  it("não mistura dois blocos individuais nem atribui valor unitário de recibos múltiplos",()=>{
+    const other=dezenas.map(n=>n+1);
+    expect(parseReceipt(receipt(rows(dezenas))+"\n"+receipt(rows(other)),"megasena"))
+      .toMatchObject({mode:"lotomania",rows:[dezenas.join(" "),other.join(" ")]});
+    expect(parseReceipt(receipt(rows(dezenas))+"\n"+receipt(rows(other)),"megasena").unitCost).toBeUndefined();
+  });
+  it("reúne uma aposta de outra modalidade quando a barra indica continuação",()=>{
+    expect(parseReceipt("Mega-Sena\nConcurso: 3000\nSeus Números: 01|02|03|\n04|05|06\nValidade do prêmio: 90 dias","megasena").rows)
+      .toEqual(["1 2 3 4 5 6"]);
+  });
+  it("preserva jogos independentes sem continuação e aceita barras compactas",()=>{
+    expect(parseReceipt("Mega-Sena\nConcurso 3000\n01|02|03|04|05|06\n07|08|09|10|11|12","megasena").rows)
+      .toEqual(["1 2 3 4 5 6","7 8 9 10 11 12"]);
+  });
+});

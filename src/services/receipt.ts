@@ -88,6 +88,50 @@ const normalize = (s: string) =>
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase()
     .replace(/[^a-z0-9\n ]/g, " ");
+const numberBlockLabel = /^\s*seus\s+n[uú]meros\s*:?\s*(.*)$/i;
+const cleanSeparators = (line: string) => line
+  .replace(/#/g,"").replace(/\|/g," ")
+  .replace(/(?<=\d)[Oo](?=\d)|[Oo](?=\d)/g,"0").trim();
+const cleanNumberLine = (line: string) => cleanSeparators(line.trim()
+  .replace(/^(?:jogo|aposta)\s*(?:[A-Z]|\d{1,3})\s*[:.)-]\s*/i, "")
+  .replace(/^[A-Z]\s*[:.)-]?\s+/, ""));
+const numberFragment = (line: string) => /^\d{1,2}(?:[\s,;.-]+\d{1,2})*$/.test(cleanSeparators(line));
+
+// A Caixa individual receipt may wrap "Seus Números" across physical lines.
+// Only join consecutive number-only fragments inside that explicit section;
+// leave other tables, metadata, and separate receipt sections untouched.
+function receiptLines(text: string, mode: Mode): string[] {
+  const lines = text.split(/\r?\n/);
+  const result: string[] = [];
+  for (let index = 0; index < lines.length; index++) {
+    const label = lines[index].match(numberBlockLabel);
+    if (!label) { result.push(lines[index]); continue; }
+    const fragments: string[] = [];
+    if (label[1]) {
+      if (!numberFragment(label[1])) continue;
+      fragments.push(label[1]);
+    }
+    let cursor = index + 1;
+    for (; cursor < lines.length; cursor++) {
+      const line = lines[cursor];
+      if (!line.trim()) continue;
+      if (!numberFragment(line)) break;
+      fragments.push(line);
+    }
+    index = cursor - 1;
+    if (!fragments.length) continue;
+    const pipedContinuation = fragments.slice(0,-1).some((line,i) =>
+      /\|\s*$/.test(line) || /^\s*\|/.test(fragments[i+1]));
+    const incompleteLotomania = mode === "lotomania" && fragments.some(line =>
+      cleanNumberLine(line).split(/[\s,;.-]+/).length !== modes.lotomania.min);
+    // Lotomania must contain exactly 50 unique dezenas. Pass the whole block
+    // to the validator rather than guessing or truncating incomplete tickets.
+    if (pipedContinuation || incompleteLotomania) result.push(fragments.join(" "));
+    else result.push(...fragments);
+  }
+  return result;
+}
+
 export function parseReceipt(text: string, preferred: Mode) {
   const normalized = normalize(text);
   const detectedMode =
@@ -99,11 +143,8 @@ export function parseReceipt(text: string, preferred: Mode) {
   const isTable = expected > 0 || /concurso/i.test(normalized);
   const m = modes[detectedMode];
   const rows: string[] = [];
-  for (const line of text.split(/\r?\n/)) {
-    const clean = line.trim()
-      .replace(/^(?:jogo|aposta)\s*(?:[A-Z]|\d{1,3})\s*[:.)-]\s*/i, "")
-      .replace(/^[A-Z]\s*[:.)-]?\s+/, "")
-      .replace(/[#|]/g,"").replace(/(?<=\d)[Oo](?=\d)|[Oo](?=\d)/g,"0");
+  for (const line of receiptLines(text, detectedMode)) {
+    const clean = cleanNumberLine(line);
     if (detectedMode === "federal" && /^\d{5}$/.test(clean)) { rows.push(String(Number(clean))); continue; }
     if (!/^\d{1,2}(?:[\s,;.-]+\d{1,2})+(?:\s+\d{3,6})?$/.test(clean)) continue;
     const parts=clean.split(/[\s,;.-]+/);
@@ -125,7 +166,11 @@ export function parseReceipt(text: string, preferred: Mode) {
   const cents=total?Number(total[1].replace(/\./g,""))*100+Number(total[2]):0;
   const count=expected||rows.length;
   const explicitUnit=text.match(/(?:valor por jogo|valor unit[aá]rio)\s*:?\s*R?\$?\s*([\d.]+),(\d{2})/i);
-  const unitCost=explicitUnit ? String(Number(explicitUnit[1].replace(/\./g,""))+Number(explicitUnit[2])/100) : count && rows.length===count && cents>0 && cents%count===0 &&
+  const betPrices=[...text.matchAll(/valor da aposta\s*:?\s*R\$\s*([\d.]+),(\d{2})/gi)];
+  const singleReceiptPrice=rows.length===1 && count===1 && betPrices.length===1 &&
+    text.split(/\r?\n/).filter(line=>numberBlockLabel.test(line)).length===1 ? betPrices[0] : undefined;
+  const ticketPrice=explicitUnit ?? singleReceiptPrice;
+  const unitCost=ticketPrice ? String(Number(ticketPrice[1].replace(/\./g,""))+Number(ticketPrice[2])/100) : count && rows.length===count && cents>0 && cents%count===0 &&
     rows.every(row=>row.split(" ").length===rows[0].split(" ").length)?String(cents/count/100):undefined;
   return {mode,contest,rows,...(new Set(contests).size>1?{ambiguous:true}:{}),
     ...(expected?{expectedRows:expected}:{}),
