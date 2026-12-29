@@ -33,7 +33,15 @@ export async function readReceipt(
       const pdfjs = await import("pdfjs-dist");
       const workerUrl = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
       pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-      const task = pdfjs.getDocument({ data: await file.arrayBuffer() });
+      // PDF.js may resize embedded screenshots to fit the device's canvas
+      // limits (notably on mobile). Thin table rules and small digits can
+      // disappear in that conversion. Decode into raw pixels instead and let
+      // recognizeRaster process bounded tiles at the original resolution.
+      const task = pdfjs.getDocument({
+        data: await file.arrayBuffer(),
+        isOffscreenCanvasSupported: false,
+        isImageDecoderSupported: false,
+      });
       const doc = await task.promise;
       try {
         if (doc.numPages > 10) throw new LocalizedError({key:"Use um PDF de até 10 páginas por importação."});
@@ -43,7 +51,7 @@ export async function readReceipt(
           const page=await doc.getPage(i);
           const content=await page.getTextContent();
           const text=content.items.map(item=>"str" in item ? item.str+(item.hasEOL?"\n":" ") : "").join("");
-          if(text.trim().length>30) {pages.push(text);continue;}
+          if(text.trim().length>30) {pages.push(text);page.cleanup();continue;}
           const operators=await page.getOperatorList();
           // A full-page iPhone print is a single, very tall embedded image. Use
           // the source pixels instead of rasterizing the A4 thumbnail.
@@ -60,13 +68,14 @@ export async function readReceipt(
               extracted=true;
             }
           }
-          if(extracted) continue;
+          if(extracted) {page.cleanup();continue;}
           const viewport=page.getViewport({scale:2.5});
           const canvas=document.createElement("canvas");
           canvas.width=viewport.width;canvas.height=viewport.height;
           await page.render({canvas,viewport}).promise;
           pages.push(await recognizeRaster(fromImage(canvas),ocr));
           canvas.width=canvas.height=1;
+          page.cleanup();
         }
         return pages.join("\n");
       } finally { await task.destroy(); }
