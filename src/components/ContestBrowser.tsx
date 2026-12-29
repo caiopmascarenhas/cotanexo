@@ -1,3 +1,4 @@
+import {drawCounts} from "../domain/lotteries";
 import {ActionButton} from "./Feedback/Feedback";
 import {useTranslation} from "react-i18next";
 import "./ContestBrowser/ContestBrowser.i18n";
@@ -76,13 +77,13 @@ function ContestRow({
   );
   const draw = query.currentData ?? existing;
   const loading = query.isFetching;
-  if(loading)return <ContestSkeleton compact={compact}/>;
+  if(loading&&!draw)return <ContestSkeleton compact={compact} count={drawCounts[mode]??6}/>;
   return (
     <button
       type="button"
-      aria-busy={loading}
+      aria-busy={loading} disabled={loading}
       className={
-        "contest-row " + (selected === contest ? "contest-selected" : "")
+        "contest-row " + (selected === contest ? "contest-selected" : "")+(loading?" skeleton-mask":"")
       }
       onClick={() =>
         onSelect({
@@ -231,7 +232,7 @@ export default function ContestBrowser({
         <h3>{t("previous")}</h3>
         {numbers.length > 0 && <small>{t("recentFirst")}</small>}
       </div>
-      {loading||searching?<div className="contest-list">{Array.from({length:5},(_,i)=><ContestSkeleton key={i} compact={compact}/>)}</div>:numbers.length > 0 ? (
+      {loading||searching?<div className="contest-list">{Array.from({length:5},(_,i)=><ContestSkeleton key={i} compact={compact} count={drawCounts[mode]??6}/>)}</div>:numbers.length > 0 ? (
         <>
           <div className="contest-list">
             {numbers.map((contest) => (
@@ -270,7 +271,7 @@ export default function ContestBrowser({
         </>
       ) : loading ? (
         <div className="contest-list" role="status" aria-label={t("loadingPrevious")}>
-          {Array.from({length: 5}, (_, i) => <ContestSkeleton key={i} compact={compact} />)}
+          {Array.from({length: 5}, (_, i) => <ContestSkeleton key={i} compact={compact} count={drawCounts[mode]??6}/>)}
         </div>
       ) : (
         <p className="muted">{error ? t("previousError") : t("noPrevious")}</p>

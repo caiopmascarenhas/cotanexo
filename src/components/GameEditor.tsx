@@ -26,8 +26,9 @@ import ContestBrowser, { useLatestContest } from "./ContestBrowser";
 import { toDateInput, knownContestDate, contestMatchesMode } from "../domain/contests";
 import { useGetDrawQuery } from "../services/lotteryApi";
 import { duplicateGames, gameSignature } from "../domain/importIdentity";
-import { useAppSelector } from "../app/hooks";
+import { useAppSelector,useAppStore } from "../app/hooks";
 import { key } from "../domain/lotteries";
+import {canonical} from "../services/vaultMerge";
 import NumberPicker from "./NumberPicker/NumberPicker";
 import { makeDraft, ticketNumbers, validDraft } from "./NumberPicker/numbers.helpers";
 export default function GameEditor({
@@ -53,6 +54,7 @@ export default function GameEditor({
 }) {
   const {t}=useTranslation("screens.games.editor");
   const dispatch = useAppDispatch();
+  const store=useAppStore();
   const pools = useAppSelector((s) => poolSelectors.selectAll(s.vault.pools));
   const existingGames=useAppSelector(s=>gameSelectors.selectAll(s.vault));
   const [duplicatesConfirmed,setDuplicatesConfirmed]=useState("");
@@ -179,9 +181,17 @@ export default function GameEditor({
       setError({key:"duplicateCheck",ns:"screens.games.editor"});setDuplicatesConfirmed(signature);return;
     }
     if(!deferSave){
-      setSaving(true);setRetryIds(games.map(g=>g.id));
-      dispatch(importSnapshot({version:1,games,pools:[],draws:[]}));
-      try{if(account&&!await account.flush())throw Error("sync");}
+      setSaving(true);
+      try{
+        if(existing&&!retryIds.includes(existing.id)){
+          if(account&&!await account.refresh())throw Error("sync");
+          const current=store.getState().vault.entities[existing.id];
+          if(!current||canonical(current)!==canonical(existing)){setError({key:"Este registro foi alterado em outra sessão. Reabra a edição para continuar."});return;}
+        }
+        setRetryIds(games.map(g=>g.id));
+        dispatch(importSnapshot({version:1,games,pools:[],draws:[]}));
+        if(account&&!await account.flush())throw Error("sync");
+      }
       catch{setError({key:"Não foi possível concluir. Confira os dados e tente novamente."});return;}
       finally{setSaving(false);}
     }
@@ -266,11 +276,11 @@ export default function GameEditor({
         <div className="form-grid contest-date-fields">
           <label>
             {t("draw")}
-            <DateField
+            {latestQuery.isFetching||specific.isFetching?<Skeleton height={44}/>:<DateField
               type="date"
               value={drawDate}
               onChange={(e) => setEnteredDrawDate(e.target.value)}
-            />
+            />}
           </label>
           <button
             type="button"
@@ -280,10 +290,6 @@ export default function GameEditor({
             {showContests ? t("hide") : t("select")}
           </button>
         </div>
-        {latestQuery.isFetching && (
-          <Skeleton height={46}/>
-        )}
-        {specific.isFetching && <Skeleton height={46}/>}
         {specific.isError && !drawDate && <small>{t("unavailable")}</small>}
         {showContests && (
           <ContestBrowser

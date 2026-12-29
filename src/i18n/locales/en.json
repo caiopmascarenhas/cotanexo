@@ -382,5 +382,17 @@
   "A amizade e os vínculos ativos com jogos e bolões serão removidos para ambos. O histórico será preservado.": "The friendship and active game and pool memberships will be removed for both people. History will be preserved.",
   "Remover participante": "Remove participant",
   "O participante perderá o acesso ao bolão. O histórico será preservado.": "The participant will lose access to the pool. History will be preserved.",
-  "Somente amigos aceitos podem receber convites.": "Only accepted friends can receive invitations."
+  "Somente amigos aceitos podem receber convites.": "Only accepted friends can receive invitations.",
+  "Participantes do jogo": "Game participants",
+  "Participantes do bolão": "Pool participants",
+  "Acesso compartilhado ao bolão": "Shared pool access",
+  "Nenhum participante vinculado.": "No linked participants.",
+  "Remover do bolão": "Remove from pool",
+  "O participante perderá o acesso a este jogo. A amizade será mantida.": "The participant will lose access to this game. Your friendship will remain.",
+  "Não foi possível guardar uma cópia do rascunho. Exporte-o antes de continuar.": "A draft backup could not be saved. Export it before continuing.",
+  "Alterações de outra sessão foram reconciliadas. Uma cópia local está disponível.": "Changes from another session were reconciled. A local backup is available.",
+  "Baixar alterações preservadas": "Download preserved changes",
+  "Adicionar": "Add",
+  "Nenhum convidado adicional.": "No additional guests.",
+  "Este registro foi alterado em outra sessão. Reabra a edição para continuar.": "This record was changed in another session. Reopen the editor to continue."
 }

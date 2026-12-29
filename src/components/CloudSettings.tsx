@@ -6,7 +6,8 @@ import {store} from "../app/store";
 import {importSnapshot,loadSnapshot,snapshotSchema} from "../features/vault";
 import {readLegacySnapshot,readLegacyFiles,archiveFile,downloadBlob} from "../services/localVault";
 import {uploadCloudFiles,downloadCloudFiles} from "../services/cloudVault";
-import {ActionButton,ListSkeleton} from "./Feedback/Feedback";
+import {Skeleton} from "./Skeleton/Skeleton";
+import {ActionButton} from "./Feedback/Feedback";
 import {Modal} from "./Shared";
 const states={loading:"Aguarde…",saved:"Sincronizado com a nuvem",pending:"Salvando alterações…",error:"Sincronização indisponível. Tente novamente.",conflict:"Outra sessão alterou os registros. Seu rascunho foi preservado."};
 export default function CloudSettings({visible}:{visible:boolean}){
@@ -17,7 +18,7 @@ export default function CloudSettings({visible}:{visible:boolean}){
  async function run(action:"sync"|"logout"|"upload"|"download"|"legacy"){
   if(!account||busy)return;setBusy(action);setMessage("");
   try{
-   if(action==="sync"){if(!await flush()||!await account.refresh())throw Error();}
+   if(action==="sync"){if(!await account.refresh())throw Error();setMessage(t("Sincronizado com a nuvem"));}
    if(action==="logout"){if(!await logout())throw Error();}
    if(action==="upload"||action==="download"){const result=await (action==="upload"?uploadCloudFiles:downloadCloudFiles)(user.id,currentSnapshot());setMessage(t("Arquivos: {{successful}} concluídos, {{failed}} falharam, {{missing}} indisponíveis.",result));}
    if(action==="legacy"){
@@ -33,7 +34,8 @@ export default function CloudSettings({visible}:{visible:boolean}){
   }catch{setMessage(t("Não foi possível concluir. Confira os dados e tente novamente."));}finally{setBusy(null);}
  }
  return <section className="panel settings cloud-settings"><h2><Cloud size={19}/> {t("Conta e nuvem")}</h2>
- <div className="notice account-status">{user.email}</div>{busy==="sync"?<ListSkeleton count={1}/>:<p role="status">{t(states[status])}</p>}
+ <div className="notice account-status">{user.email}</div><p role="status" aria-busy={busy==="sync"}>{busy==="sync"?<Skeleton width="60%" height={16}/>:t(states[status])}</p>
+ {account.recovery&&<ActionButton className="secondary" onClick={()=>void account.downloadRecovery()}><Download size={17}/>{t("Baixar alterações preservadas")}</ActionButton>}
  {status==="conflict"&&<><button className="secondary" onClick={()=>downloadBlob(new Blob([JSON.stringify(currentSnapshot(),null,2)],{type:"application/json"}),"cotanexo-rascunho.json")}>{t("Baixar rascunho local")}</button><button className="secondary" onClick={()=>setResolve(true)}>{t("Usar versão da nuvem")}</button></>}
  <ActionButton className="primary wide" busy={busy==="sync"} disabled={!!busy} onClick={()=>void run("sync")}><RefreshCw size={18}/>{t("Sincronizar agora")}</ActionButton>
  <button className="secondary" disabled={Boolean(busy)} onClick={()=>setLegacy(true)}><History size={18}/> {t("Importar registros antigos deste dispositivo")}</button>

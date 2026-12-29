@@ -25,15 +25,11 @@ export function ListSkeleton({count=3,avatar=false}:{count?:number;avatar?:boole
   </div>)}
  </div>;
 }
-export function AccountSkeleton({workspace=false}:{workspace?:boolean}){
+export function AccountSkeleton(){
  const {t}=useTranslation("components.skeleton");
- return workspace?<main className="workspace-skeleton" role="status" aria-busy="true" aria-label={t("loading")}>
-  <Skeleton width="36%" height={34}/><Skeleton width="60%"/>
-  <div className="workspace-skeleton-stats">{Array.from({length:4},(_,i)=><div className="panel" key={i}><Skeleton width="50%"/><Skeleton width="65%" height={32}/></div>)}</div>
-  <ListSkeleton count={4} avatar/>
- </main>:<main className="account-page" role="status" aria-busy="true" aria-label={t("loading")}><section className="panel account-card">
-  <div className="spread"><Skeleton width={48} height={48} round/><Skeleton width="45%" height={25}/></div>
-  <Skeleton width="75%" height={28}/><Skeleton width="100%" height={16}/>
-  <Skeleton height={50}/><Skeleton height={50}/><Skeleton height={50}/><Skeleton width="55%"/>
+ return <main className="account-page" role="status" aria-busy="true" aria-label={t("loading")}><section className="panel account-card">
+ <div className="account-brand"><Skeleton width={48} height={48}/><Skeleton width={100} height={23}/></div>
+ <Skeleton width="75%" height={28}/><Skeleton width="100%" height={16}/>
+ <div className="form auth-form"><Skeleton width="38%" height={22}/>{[1,2].map(i=><label key={i}><Skeleton width="32%" height={14}/><Skeleton height={46}/></label>)}<Skeleton height={46}/><Skeleton width="44%" height={32}/><div className="form-grid"><Skeleton height={42}/><Skeleton height={42}/></div></div>
  </section></main>;
 }

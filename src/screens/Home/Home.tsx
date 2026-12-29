@@ -1,9 +1,10 @@
+import {Skeleton} from "../../components/Skeleton/Skeleton";
 import type {ReactNode,ElementType} from "react";
 import {Plus,ArrowUpRight,Ticket,TicketCheck} from "lucide-react";
 import {useTranslation} from "react-i18next";
 import "./Home.i18n";
-type Props={hasGames:boolean;recentGames:ReactNode;stats:{label:string;value:string;icon:ElementType;small:string}[];onCreate:()=>void;onResults:()=>void;onGames:()=>void};
-export default function Home({hasGames,recentGames,stats,onCreate,onResults,onGames}:Props){
+type Props={loading?:boolean;hasGames:boolean;recentGames:ReactNode;stats:{label:string;value:string;icon:ElementType;small:string}[];onCreate:()=>void;onResults:()=>void;onGames:()=>void};
+export default function Home({loading=false,hasGames,recentGames,stats,onCreate,onResults,onGames}:Props){
 const {t}=useTranslation("screens.home");
 return (<>
               <section className="hero">
@@ -50,15 +51,15 @@ return (<>
               </section>
               <div className="stats">
                 {stats.map((s) => (
-                  <article className="stat" key={s.label}>
+                  <article className="stat" key={s.label} aria-busy={loading}>
                     <div className="spread">
                       <span>{s.label}</span>
                       <span className="stat-icon">
                         <s.icon size={19} />
                       </span>
                     </div>
-                    <strong>{s.value}</strong>
-                    <small>{s.small}</small>
+                    <strong>{loading?<Skeleton width="65%" height={28}/>:s.value}</strong>
+                    <small>{loading?<Skeleton width="80%" height={13}/>:s.small}</small>
                   </article>
                 ))}
               </div>

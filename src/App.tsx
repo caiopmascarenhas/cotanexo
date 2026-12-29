@@ -37,6 +37,7 @@ import {
   poolSelectors,
   deleteGame,
   saveGame,
+  savePool,
   importSnapshot,
   snapshotSchema,
 } from "./features/vault";
@@ -59,7 +60,8 @@ import Pools from "./components/Pools";
 import Insights from "./components/Insights";
 import {useAccount} from "./components/AccountWorkspace";
 import Invitations from "./components/Invitations";
-import type {Target} from "./services/invitations";
+import {actInvite,type Target} from "./services/invitations";
+import {ItemParticipants,useMemberships,type ParticipantRemoval} from "./components/ItemParticipants";
 import CloudSettings from "./components/CloudSettings";
 import ArchiveSettings from "./components/ArchiveSettings";
 import InstallSettings from "./components/InstallSettings";
@@ -68,8 +70,8 @@ import {claimDeadline} from "./domain/synchronization";
 import {getArchivedFile,downloadBlob} from "./services/localVault";
 import "./components/smart.css";
 import CleanupSettings from "./components/Cleanup/CleanupSettings";
-import {ActionButton,ListSkeleton} from "./components/Feedback/Feedback";
-import { Skeleton, ResultSkeleton } from "./components/Skeleton/Skeleton";
+import {ActionButton} from "./components/Feedback/Feedback";
+import {GameCardSkeleton} from "./components/Skeleton/Skeleton";
 type Page = "home" | "games" | "pools" | "results" | "prizes" | "settings" | "friends";
 const baseNav = [
   { id: "home", label: "Visão geral", short: "Início", icon: LayoutDashboard },
@@ -86,8 +88,10 @@ const statusLabels = {
   pending: "Aguardando",
   review: "Conferir manualmente",
 };
-export default function App() {
+export default function App({loading=false}:{loading?:boolean}) {
   const account=useAccount();
+  const memberships=useMemberships(account?.user.id,!loading);
+  const [memberRemove,setMemberRemove]=useState<ParticipantRemoval|null>(null),[memberBusy,setMemberBusy]=useState(false),[memberError,setMemberError]=useState(false),[accountSync,setAccountSync]=useState(false),[recoveryDismissed,setRecoveryDismissed]=useState(false);
   const [menuOpen,setMenuOpen]=useState(false);
   useEffect(() => {
     if (!menuOpen) return;
@@ -161,6 +165,25 @@ export default function App() {
     ),
     spent = games.reduce((s, g) => s + g.cost, 0),
     earned = won.reduce((s, r) => s + (r.a.prize ?? 0), 0);
+  async function removeParticipant(){
+    if(!memberRemove||memberBusy||!account)return;
+    setMemberBusy(true);setMemberError(false);
+    try{
+      if(memberRemove.inviteId){
+        await actInvite(memberRemove.inviteId,"revoke");
+        await account.refresh();
+      }else if(memberRemove.memberId){
+        if(!await account.refresh())throw Error("sync");
+        const pool=store.getState().vault.pools.entities[memberRemove.target.id];
+        if(pool)dispatch(savePool({...pool,participants:pool.participants.filter(p=>p.id!==memberRemove.memberId)}));
+        if(!await account.flush())throw Error("sync");
+        if(store.getState().vault.pools.entities[memberRemove.target.id]?.participants.some(p=>p.id===memberRemove.memberId))throw Error("concurrent change");
+      }
+      await memberships.refresh();setMemberRemove(null);
+    }catch{setMemberError(true);}finally{setMemberBusy(false);}
+  }
+  function requestMemberRemoval(member:ParticipantRemoval){setMemberError(false);setMemberRemove(member);}
+  async function syncAccount(){if(!account||accountSync)return;setAccountSync(true);try{if(!await account.refresh())setMessage([{key:"Sincronização indisponível. Tente novamente."}]);else setMessage([{key:"Sincronizado com a nuvem"}]);}finally{setAccountSync(false);}}
   const [downloading,setDownloading]=useState<string|null>(null);
   const go = (p: Page) => {
     setMenuOpen(false);
@@ -191,14 +214,14 @@ export default function App() {
         if(navigator.serviceWorker)void navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,{body})).catch(()=>{});
         else try{new Notification(title,{body});}catch{}
       }
-    }finally{if(manual)setSync(false);}
+    }catch{if(manual)setMessage([{key:"Sincronização indisponível. Tente novamente."}]);}finally{if(manual)setSync(false);}
   }
   useEffect(()=>{
-    const check=()=>{if(document.visibilityState==="visible"&&games.length)void syncAll(false);};
+    const check=()=>{if(!loading&&document.visibilityState==="visible"&&games.length)void syncAll(false);};
     check();const timer=window.setInterval(check,15*60_000);
     window.addEventListener("focus",check);window.addEventListener("online",check);
     return()=>{window.clearInterval(timer);window.removeEventListener("focus",check);window.removeEventListener("online",check);};
-  },[games.length]);
+  },[games.length,loading]);
   function backup() {
     const state = store.getState().vault;
     const blob = new Blob(
@@ -247,10 +270,10 @@ export default function App() {
   );
   const p = Math.min(listPage, Math.max(1, Math.ceil(filtered.length / 8)));
   const renderGame = ({ g, a }: (typeof records)[number]) => (
-    <article className="game-card" key={g.id}>
+    <article className={"game-card"+(sync?" skeleton-mask":"")} key={g.id} aria-busy={sync} inert={sync}>
       <div className="spread">
         <ModeTag mode={g.mode} contest={g.contest} />
-        {sync && a.status === "pending" && !v.draws[key(g.mode, g.contest)] ? <Skeleton width={83} height={23}/> : <span className={"status " + a.status}>{t(statusLabels[a.status])}</span>}
+        <span className={"status " + a.status}>{t(statusLabels[a.status])}</span>
       </div>
       <div className="spread game-heading">
         <div>
@@ -301,8 +324,9 @@ export default function App() {
       {g.note && <p className="note">{g.note}</p>}
       {g.sourceFingerprint&&<ActionButton className="text-btn" busy={downloading===g.id} disabled={!!downloading} onClick={()=>void downloadReceipt(g)}>{t("Baixar comprovante")}</ActionButton>}
       {a.status==="won"&&<div className="form"><small>{g.claimedAt?t("Resgate registrado"):t("Resgate não registrado")}{!g.claimedAt&&claimDeadline(v.draws[key(g.mode,g.contest)]?.date)?" · "+formatDate(claimDeadline(v.draws[key(g.mode,g.contest)]?.date)):""}</small><button className="secondary" onClick={()=>dispatch(saveGame({...g,claimedAt:g.claimedAt?undefined:new Date().toISOString()}))}>{t(g.claimedAt?"Desfazer resgate":"Marcar resgatado")}</button></div>}
+      <ItemParticipants target={{kind:"game",id:g.id}} memberships={memberships} onAdd={setInvites} onRemove={requestMemberRemoval}/>
+      {g.poolId&&v.pools.entities[g.poolId]&&<ItemParticipants target={{kind:"pool",id:g.poolId}} pool={v.pools.entities[g.poolId]} showPoolMembers memberships={memberships} onAdd={setInvites} onRemove={requestMemberRemoval}/>}
       <div className="game-footer">
-        {sync && a.status === "pending" && !v.draws[key(g.mode, g.contest)] ? <div className="skeleton-game-result"><Skeleton width="75%"/><Skeleton width="45%" height={10}/></div> : <>
         <span>
           {a.hits !== null ? t("{{count}} acertos",{count:a.hits}) + " · " : ""}
           {translateAssessmentDetail(a.detail)}
@@ -325,7 +349,6 @@ export default function App() {
             {t("Conferir manualmente")}
           </button>
         )}
-        </>}
       </div>
     </article>
   );
@@ -357,7 +380,7 @@ export default function App() {
     },
   ];
   return (
-    <div className="app">
+    <div className="app" aria-busy={loading} inert={loading}>
       {menuOpen&&<button className="drawer-overlay" aria-label={t("Fechar")} onClick={()=>setMenuOpen(false)}/>}
       <aside id="main-sidebar" className={"sidebar"+(menuOpen?" drawer-open":"")}>
         <button className="drawer-close icon-btn" aria-label={t("Fechar")} onClick={()=>setMenuOpen(false)}><X size={22}/></button>
@@ -405,7 +428,8 @@ export default function App() {
         </header>
         <div className="content">
           {inviteWarning.length>0&&<div className="notice warning" role="alert">{t("Não foi possível concluir. Confira os dados e tente novamente.")} {inviteWarning.join(", ")} <button className="text-btn" onClick={()=>setInviteWarning([])}>{t("Fechar")}</button></div>}
-          {account&&(account.status==="error"||account.status==="conflict")&&<div className="notice warning" role="status">{t(account.status==="conflict"?"Outra sessão alterou os registros. Seu rascunho foi preservado.":"Sincronização indisponível. Tente novamente.")} <button className="text-btn" onClick={()=>go("settings")}>{t("Configurações")}</button></div>}
+          {account&&(account.status==="error"||account.status==="conflict")&&<div className="notice warning account-sync-notice" role="status"><span>{t(account.status==="conflict"?"Não foi possível guardar uma cópia do rascunho. Exporte-o antes de continuar.":"Sincronização indisponível. Tente novamente.")}</span><ActionButton className="secondary" busy={accountSync} onClick={()=>void syncAccount()}><RefreshCw size={16}/>{t("Sincronizar agora")}</ActionButton><button className="text-btn" onClick={()=>go("settings")}>{t("Configurações")}</button></div>}
+          {account?.recovery&&account.status!=="conflict"&&!loading&&!recoveryDismissed&&<div className="notice account-sync-notice" role="status"><span>{t("Alterações de outra sessão foram reconciliadas. Uma cópia local está disponível.")}</span><button className="text-btn" onClick={()=>void account.downloadRecovery()}>{t("Baixar alterações preservadas")}</button><button className="icon-btn" title={t("Fechar")} aria-label={t("Fechar")} onClick={()=>setRecoveryDismissed(true)}><X size={16}/></button></div>}
           {v.storageError && (
             <div className="notice warning">
               {t("Armazenamento indisponível ou cheio. Exporte um backup antes de sair.")}
@@ -419,7 +443,7 @@ export default function App() {
               </button>
             </div>
           )}
-          {page === "home" && <><Home hasGames={!!games.length} recentGames={records.slice(0,4).map(renderGame)} stats={stats} onCreate={()=>setForm(true)} onResults={()=>go("results")} onGames={()=>go("games")}/><Insights onPrizes={()=>go("prizes")} onPools={()=>go("pools")} onCheck={()=>void syncAll()} syncing={sync}/></>}
+          {page === "home" && <><Home loading={loading} hasGames={loading||!!games.length} recentGames={loading?Array.from({length:2},(_,i)=><GameCardSkeleton key={i}/>):records.slice(0,4).map(renderGame)} stats={stats} onCreate={()=>setForm(true)} onResults={()=>go("results")} onGames={()=>go("games")}/><Insights onPrizes={()=>go("prizes")} onPools={()=>go("pools")} onCheck={()=>void syncAll()} syncing={sync||loading}/></> }
           {(page === "games" || page === "prizes") && (
             <>
               <div className="page-head">
@@ -495,11 +519,11 @@ export default function App() {
               </div>
               
               <p className="muted">{t("{{count}} registro(s)",{count:filtered.length})}</p>
-              {sync?<ListSkeleton count={Math.min(8,filtered.length)||3}/>:filtered.length ? (
+              {filtered.length ? (
                 <div className="game-grid">
                   {filtered.slice((p - 1) * 8, p * 8).map(renderGame)}
                 </div>
-              ) : sync && page === "prizes" ? <ResultSkeleton/> : (
+              ) : (
                 <div className="empty panel">
                   <Clock size={25} />
                   <h3>{t("Nenhum registro encontrado")}</h3>
@@ -517,7 +541,7 @@ export default function App() {
             </>
           )}
           {page === "pools" && (
-            <Pools
+            <Pools memberships={memberships} onMemberRemove={requestMemberRemoval} onGameShare={setInvites}
               onShare={(id)=>setInvites({kind:"pool",id})}
               onRegister={(id) => {
                 setFormPoolId(id);
@@ -679,6 +703,12 @@ export default function App() {
           </form>
         </Modal>
       )}
+      {memberRemove&&<Modal title={t("Remover participante")} size="compact" close={()=>{if(!memberBusy)setMemberRemove(null);}}>
+        <p><strong>{memberRemove.name}</strong></p>
+        <p>{t(memberRemove.target.kind==="pool"?"O participante perderá o acesso ao bolão. O histórico será preservado.":"O participante perderá o acesso a este jogo. A amizade será mantida.")}</p>
+        {memberError&&<p role="alert" className="error">{t("Não foi possível concluir. Confira os dados e tente novamente.")}</p>}
+        <div className="modal-actions"><button className="secondary" disabled={memberBusy} onClick={()=>setMemberRemove(null)}>{t("Cancelar")}</button><ActionButton className="danger" busy={memberBusy} onClick={()=>void removeParticipant()}>{t("Remover participante")}</ActionButton></div>
+      </Modal>}
     </div>
   );
 }

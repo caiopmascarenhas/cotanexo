@@ -1,4 +1,6 @@
-import {ActionButton,PaymentSwitch,ListSkeleton} from "./Feedback/Feedback";
+import {ItemParticipants,invitesFor,type Memberships,type ParticipantRemoval} from "./ItemParticipants";
+import type {Target} from "../services/invitations";
+import {ActionButton,PaymentSwitch} from "./Feedback/Feedback";
 import {useAccount} from "./AccountWorkspace";
 import { useTranslation } from "react-i18next";
 import ExportReports from "./ExportReports";
@@ -20,7 +22,7 @@ import {
   ChevronRight,
   Share2,
 } from "lucide-react";
-import { useAppDispatch, useAppSelector } from "../app/hooks";
+import { useAppDispatch, useAppSelector,useAppStore } from "../app/hooks";
 import {
   gameSelectors,
   poolSelectors,
@@ -32,13 +34,14 @@ import { key, money, translateAssessmentDetail, type Game } from "../domain/lott
 import { formatDate } from "../domain/contests";
 import { lotteryApi } from "../services/lotteryApi";
 import { Balls, ModeTag, Modal, Pagination } from "./Shared";
-import { Skeleton } from "./Skeleton/Skeleton";
+
 import PoolForm from "./PoolForm";
 import PoolLinks from "./PoolLinks";
 import PoolLedger from "./PoolLedger";
 import {syncResults} from "../app/syncResults";
 
 type Props = {
+  memberships:Memberships;onMemberRemove:(m:ParticipantRemoval)=>void;onGameShare:(target:Target)=>void;
   onShare: (poolId:string)=>void;
   onRegister: (poolId: string) => void;
   onEditGame: (game: Game) => void;
@@ -52,11 +55,12 @@ const resultLabels = {
   review: "Conferência manual",
 };
 
-export default function Pools({ onShare,onRegister, onEditGame, onReviewGame }: Props) {
+export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,onRegister, onEditGame, onReviewGame }: Props) {
   const {t,i18n}=useTranslation();
   const [exportOpen, setExportOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const dispatch = useAppDispatch();
+  const store=useAppStore();
   const account=useAccount();
   const [memberBusy,setMemberBusy]=useState(false),[memberRemove,setMemberRemove]=useState<string|null>(null),[memberError,setMemberError]=useState(false);
   const v = useAppSelector((s) => s.vault);
@@ -92,21 +96,24 @@ export default function Pools({ onShare,onRegister, onEditGame, onReviewGame }: 
     if(!pool||memberBusy)return;
     setMemberBusy(true);setMemberError(false);
     try{
-      dispatch(savePool({...pool,participants:paid===undefined?pool.participants.filter(p=>p.id!==id):pool.participants.map(p=>p.id===id?{...p,contributionPaid:paid}:p)}));
+      if(account&&!await account.refresh())throw Error("sync");
+      const current=store.getState().vault.pools.entities[pool.id];if(!current)throw Error("removed");
+      dispatch(savePool({...current,participants:paid===undefined?current.participants.filter(p=>p.id!==id):current.participants.map(p=>p.id===id?{...p,contributionPaid:paid}:p)}));
       if(account&&!await account.flush())throw Error("sync");
-      setMemberRemove(null);
+      const updated=store.getState().vault.pools.entities[pool.id]?.participants.find(p=>p.id===id);
+      if(paid===undefined?!!updated:updated?.contributionPaid!==paid)throw Error("concurrent change");
+      await memberships.refresh();setMemberRemove(null);
     }catch{setMemberError(true);}finally{setMemberBusy(false);}
   }
   const sync = async () => {
     if (!stats) return;
     setRefreshing(true);
     setMessage([]);
-    const {updated,errors:unavailable}=await syncResults({manual:true,poolId:pool?.id});
-    setRefreshing(false);
+    try{const {updated,errors:unavailable}=await syncResults({manual:true,poolId:pool?.id});
     setMessage([
       {key:"{{count}} concurso(s) atualizado(s).",count:updated},
       ...(unavailable ? [{key:"{{count}} concurso(s) ainda sem resultado disponível.",count:unavailable}] : []),
-    ]);
+    ]);}catch{setMessage([{key:"Sincronização indisponível. Tente novamente.",count:0}]);}finally{setRefreshing(false);}
   };
   return (
     <>
@@ -205,6 +212,7 @@ export default function Pools({ onShare,onRegister, onEditGame, onReviewGame }: 
                     <p>
                       {t("{{count}} participante(s) · {{games}} jogo(s)",{count:p.participants.length,games:a.linked.length})}
                     </p>
+                    {!!p.participants.length&&<small className="pool-member-summary">{p.participants.map(m=>m.name).join(" · ")}</small>}
                     <div className="pool-progress">
                       <span
                         style={{
@@ -380,6 +388,7 @@ export default function Pools({ onShare,onRegister, onEditGame, onReviewGame }: 
                         </span>
                         <span>
                           <b>{p.name}</b>
+                          {(()=>{const email=memberships.friends.find(f=>f.id===p.id)?.email.toLowerCase();const invite=invitesFor(memberships.items,{kind:"pool",id:pool.id}).find(i=>i.recipient_email.toLowerCase()===email);return invite?<span className={"status "+(invite.status==="accepted"?"won":"pending")}>{t(invite.status==="accepted"?"Aceito":"Pendente")}</span>:null;})()}
                           <PaymentSwitch checked={p.contributionPaid} disabled={memberBusy} label={t("Pagamento confirmado")} onChange={paid=>void changeMembers(p.id,paid)}/>
                           <button type="button" className="text-btn friend-remove" disabled={memberBusy} onClick={()=>{setMemberRemove(p.id);setMemberError(false);}}><Trash2 size={14}/>{t("Remover participante")}</button>
                         </span>
@@ -436,6 +445,7 @@ export default function Pools({ onShare,onRegister, onEditGame, onReviewGame }: 
               {t("O cálculo usa centavos, distribui resíduos de arredondamento e considera o prêmio integral dos jogos vinculados. Confirme o valor indicado no comprovante oficial antes de efetuar qualquer pagamento.")}
             </small>
           </div>
+          <div className="panel pool-participants"><ItemParticipants target={{kind:"pool",id:pool.id}} memberships={memberships} pool={pool} excludePoolMembers onAdd={onGameShare} onRemove={onMemberRemove}/></div>
           <PoolLedger pool={pool} games={games} draws={v.draws}/>
           <div className="section pool-games">
             <div className="spread">
@@ -463,7 +473,7 @@ export default function Pools({ onShare,onRegister, onEditGame, onReviewGame }: 
                 {message.map(m=>t(m.key,{count:m.count})).join(" ")}
               </div>
             )}
-            {refreshing?<ListSkeleton count={Math.min(6,stats.linked.length)||1}/>:<div className="game-grid pool-game-grid">
+            <div className="game-grid pool-game-grid">
               {stats.assessments
                 .slice(
                   (Math.min(
@@ -478,14 +488,12 @@ export default function Pools({ onShare,onRegister, onEditGame, onReviewGame }: 
                   ) * 6,
                 )
                 .map(({ game: g, result: a }) => (
-                  <article className="game-card" key={g.id}>
+                  <article className={"game-card"+(refreshing?" skeleton-mask":"")} key={g.id} aria-busy={refreshing} inert={refreshing}>
                     <div className="spread">
                       <ModeTag mode={g.mode} contest={g.contest} />
-                      {refreshing && a.status === "pending" && !v.draws[key(g.mode, g.contest)]
-                        ? <Skeleton width={92} height={23} />
-                        : <span className={"status " + a.status}>{t(resultLabels[a.status])}</span>}
+                      <span className={"status " + a.status}>{t(resultLabels[a.status])}</span>
                     </div>
-                    <div className="spread">
+                    <div className="spread game-heading">
                       <div>
                         <h3>{t("Concurso")}{" "}{g.contest}</h3>
                         <small>
@@ -505,8 +513,9 @@ export default function Pools({ onShare,onRegister, onEditGame, onReviewGame }: 
                       </button>
                     </div>
                     <Balls mode={g.mode} numbers={g.numbers} />
+                    <ItemParticipants target={{kind:"game",id:g.id}} memberships={memberships} onAdd={onGameShare} onRemove={onMemberRemove}/>
                     <div className="game-footer">
-                      {refreshing && a.status === "pending" && !v.draws[key(g.mode, g.contest)] ? <Skeleton width="55%" /> : <span>{translateAssessmentDetail(a.detail)}</span>}
+                      <span>{translateAssessmentDetail(a.detail)}</span>
                       {a.status === "won" && (
                         <b>
                           {a.prize === null
@@ -528,7 +537,7 @@ export default function Pools({ onShare,onRegister, onEditGame, onReviewGame }: 
                     </div>
                   </article>
                 ))}
-            </div>}
+            </div>
             {!stats.linked.length && (
               <div className="panel empty">
                 <TicketCheck size={28} />

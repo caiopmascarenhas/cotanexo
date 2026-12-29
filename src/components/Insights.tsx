@@ -1,4 +1,4 @@
-import {ActionButton,ListSkeleton} from "./Feedback/Feedback";
+import {ActionButton} from "./Feedback/Feedback";
 import {useTranslation} from "react-i18next";
 import {Bell,Wallet,Trophy,Clock} from "lucide-react";
 import {useAppSelector} from "../app/hooks";
@@ -19,7 +19,7 @@ export default function Insights({onPrizes,onPools,onCheck,syncing}:{onPrizes:()
   const max=Math.max(spent,known,1);
   return <section className="section smart-insights">
     <div className="spread"><h2><Bell size={19}/> {t("Central de acompanhamento")}</h2><ActionButton className="secondary" onClick={onCheck} busy={syncing}>{t("Conferir pendências")}</ActionButton></div>
-    {syncing?<ListSkeleton count={3}/>:<><div className="insight-grid">
+    <div className={syncing?"skeleton-mask":""} aria-busy={syncing} inert={syncing}><div className="insight-grid">
       <button className="panel insight-action" onClick={onPrizes}><Trophy/><span><b>{winners.length}</b><small>{t("Prêmios sem resgate registrado")}</small></span></button>
       <button className="panel insight-action" onClick={onPools}><Wallet/><span><b>{owed}</b><small>{t("Contribuições pendentes")}</small></span></button>
     </div>
@@ -29,6 +29,6 @@ export default function Insights({onPrizes,onPools,onCheck,syncing}:{onPrizes:()
       <div><span>{t("Valor registrado")} <b>{money(spent)}</b></span><div className="insight-track"><i style={{width:100*spent/max+"%"}}/></div></div>
       <div><span>{t("Prêmios conhecidos")} <b>{money(known)}</b></span><div className="insight-track"><i className="earned" style={{width:100*known/max+"%"}}/></div></div>
       <small>{t("Valores históricos, não são previsão de ganhos.")}</small>
-    </div></>}
+    </div></div>
   </section>;
 }

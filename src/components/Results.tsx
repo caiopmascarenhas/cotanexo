@@ -118,10 +118,10 @@ export function ManualDraw({
     </Modal>
   );
 }
-function DrawCard({ d }: { d: Draw }) {
+function DrawCard({ d,loading=false }: { d: Draw;loading?:boolean }) {
   const {t}=useTranslation("screens.results");
   return (
-    <article className="draw-card">
+    <article className={"draw-card"+(loading?" skeleton-mask":"")} aria-busy={loading} inert={loading}>
       <div className="spread">
         <ModeTag mode={d.mode} contest={d.contest} />
         <span className="muted">{t("label3")} {d.contest}</span>
@@ -258,14 +258,14 @@ export default function Results() {
         </ActionButton>
       </form>
       {contestConflict && <p role="alert" className="error">{t("contestMismatch")}</p>}
-      {latestQuery.isFetching?<ResultSkeleton/>:upcoming && current?.contest!==upcoming.contest && <article className="draw-card scheduled-card" style={{marginBottom:16}}>
+      {upcoming && current?.contest!==upcoming.contest ? <article className={"draw-card scheduled-card"+(latestQuery.isFetching?" skeleton-mask":"")} aria-busy={latestQuery.isFetching} inert={latestQuery.isFetching} style={{marginBottom:16}}>
         <div className="spread"><strong>{t("label21")}</strong><span className="status pending">{t("label22")}</span></div>
         <div className="spread"><ModeTag mode={mode}/><span>{t("label3")} {upcoming.contest}</span></div>
         {latest?.nextContest === upcoming.contest && latest.nextPrize > 0 && <div><small>{t("label23")}</small><h2>{money(latest.nextPrize)}</h2></div>}
         <div className="draw-meta"><Calendar size={18}/><span>{formatDate(upcoming.date)}</span></div>
-      </article>}
+      </article>:latestQuery.isFetching?<ResultSkeleton mode={mode} scheduled/>:null}
       <section id="contest-detail" className="contest-detail">
-        {!future && query.isFetching && <ResultSkeleton/>}
+        {!future && query.isFetching && !current && <ResultSkeleton mode={mode}/>}
         {!future && query.isError && (
           <div className="notice warning">
             {t("label25")}{" "}
@@ -305,7 +305,7 @@ export default function Results() {
             </p>
           </article>
         )}
-        {current && !query.isFetching && <><h3>{current.contest === latest?.contest ? t("label31") : t("label32")}</h3><DrawCard d={current} /></>}
+        {current && <><h3>{current.contest === latest?.contest ? t("label31") : t("label32")}</h3><DrawCard d={current} loading={query.isFetching}/></>}
       </section>
       <div className="panel contest-panel">
         <ContestBrowser

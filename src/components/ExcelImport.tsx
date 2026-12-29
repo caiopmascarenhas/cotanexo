@@ -16,7 +16,7 @@ import { downloadTemplate, readExcel, completeExcelRow, parseAmount, type ExcelR
 import { gameSignature } from "../domain/importIdentity";
 import { archiveFile,fileFingerprint } from "../services/localVault";
 import { Balls, Modal, Pagination } from "./Shared";
-import { ResultSkeleton } from "./Skeleton/Skeleton";
+import { BallPlaceholders } from "./Skeleton/Skeleton";
 import ContestBrowser, { useLatestContest } from "./ContestBrowser";
 import { useGetDrawQuery } from "../services/lotteryApi";
 import "./reportResponsive.css";
@@ -123,7 +123,7 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
           if(!batch.rows.length)setError({key:"noGames",ns:"screens.games.importExcel"});
         }).finally(()=>setImportVersion(v=>v+1));
       }}/></label>
-      {busy&&!templateBusy&&<ResultSkeleton/>}
+      {busy&&!templateBusy&&!rows.length&&<><section className="game-card form" aria-busy="true"><Skeleton width="55%" height={19}/><Skeleton width="90%" height={13}/>{[1,2,3,4,5].map(i=><label key={i}><Skeleton width="45%" height={13}/><Skeleton height={44}/></label>)}</section><article className="game-card form" aria-busy="true"><Skeleton width="60%" height={14}/><Skeleton width="35%" height={16}/><Skeleton width="65%" height={17}/><BallPlaceholders count={6}/><Skeleton width="65%" height={14}/><Skeleton height={44}/></article></>}
       {error&&<p className="error" role="alert">{formatMessage(error)}</p>}
       {fileDuplicates>0&&<p className="notice warning">{t("fileDuplicates",{count:fileDuplicates})}</p>}
       {!!rows.length&&<>
@@ -133,8 +133,7 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
             <option value="">{t("choose")}</option>{[...modeKeys,"megadavirada" as const].map(m=><option key={m} value={m}>{modes[m].name}</option>)}
           </Select></label>
           {mode&&<ImportContest key={mode} mode={mode} contest={contest} setContest={(n,d)=>{setContest(n);setManualDate(d);}}/>}
-          {specific.isFetching&&<Skeleton height={46}/>}
-          <label>{t("drawDate")}<DateField type="date" value={drawDate} onChange={e=>setManualDate(e.target.value)}/></label>
+          <label>{t("drawDate")}{specific.isFetching?<Skeleton height={44}/>:<DateField type="date" value={drawDate} onChange={e=>setManualDate(e.target.value)}/>}</label>
           <label>{t("purchaseDate")}<DateField type="date" value={purchaseDate} onChange={e=>setPurchaseDate(e.target.value)}/><small>{t("purchaseHint")}</small></label>
           <label>{t("costType")}<Select value={costType} onChange={e=>setCostType(e.target.value)}><option value="unit">{t("unitCost")}</option><option value="total">{t("totalCost")}</option></Select></label>
           <label>{costType==="unit"?t("unitCost"):t("totalCost")}<input inputMode="decimal" value={cost} onChange={e=>setCost(e.target.value)} placeholder="0,00"/></label>
@@ -162,7 +161,7 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
         <p>{t("summary",{selected:selected.length,invalid:invalid.length})} · {money(total)}</p>
         {invalid.length>0&&<p className="notice">{t("reviewHint")}</p>}
         {duplicateCount>0&&<p className="notice warning">{t("duplicates",{count:duplicateCount})}</p>}
-        {calculated.slice((current-1)*12,current*12).map(r=><article key={r.id} className="game-card form">
+        {calculated.slice((current-1)*12,current*12).map(r=><article key={r.id} className={"game-card form"+(busy&&!templateBusy?" skeleton-mask":"")} inert={busy&&!templateBusy} aria-busy={busy&&!templateBusy}>
           <small>{r.label}{r.rowNumber?" / "+formatMessage({key:"row",ns:"services.excelImport",values:{number:r.rowNumber}}):""}</small>
           <label className="check-label"><input type="checkbox" checked={!excluded.includes(r.id)} onChange={e=>setExcluded(old=>e.target.checked?old.filter(id=>id!==r.id):[...old,r.id])}/>{t("include")}</label>
           {r.game?<><b>{modes[displayMode(r.game.mode,r.game.contest)].name} · {t("contest",{number:r.game.contest})}</b><Balls mode={r.game.mode} numbers={r.game.numbers}/><small>{money(r.game.cost)} · {formatDate(r.game.drawDate||r.game.date)}</small></>:<p className="error">{r.error?formatMessage(r.error):t("missingRow")}</p>}

@@ -9,7 +9,7 @@ import { gameSelectors, poolSelectors } from "../features/vault";
 import { assess,key,modeKeys,modes,displayMode } from "../domain/lotteries";
 import { gameReport,poolReports,exportReports } from "../services/reportExport";
 import { Modal } from "./Shared";
-import { ResultSkeleton } from "./Skeleton/Skeleton";
+
 
 export default function ExportReports({ kind, ids, close }: {kind:"games"|"pools";ids:string[];close:()=>void}){
  const {t}=useTranslation("screens.export");
@@ -30,7 +30,7 @@ export default function ExportReports({ kind, ids, close }: {kind:"games"|"pools
  </>}
  <label>{t("format")}<Select value={format} onChange={e=>setFormat(e.target.value==="pdf"?"pdf":"xlsx")}><option value="xlsx">Excel (.xlsx)</option><option value="pdf">PDF (.pdf)</option></Select></label>
  <p>{t("count",{count})} {kind==="pools"?t("poolInfo"):""}</p>
- {busy&&<ResultSkeleton/>}{error&&<p className="error" role="alert">{t(error)}</p>}
+ {error&&<p className="error" role="alert">{t(error)}</p>}
  <ActionButton className="primary wide" busy={busy} disabled={!count||!!(from&&to&&from>to)} onClick={async()=>{setBusy(true);setError("");try{await exportReports(kind==="games"?[gameReport(selectedGames,v.draws,pools)]:poolReports(selectedPools,games,v.draws),format,t(kind==="games"?"gamesFilename":"poolsFilename"));close();}catch{setError("error");}finally{setBusy(false);}}}>{t("download")}</ActionButton>
  </div></Modal>;
 }

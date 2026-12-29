@@ -5,8 +5,8 @@ import {lotteryApi} from "../services/lotteryApi";
 import {assess,key,contestMode} from "../domain/lotteries";
 const lastAttempt=new Map<string,number>();
 let active:Promise<{updated:number;errors:number;newWinners:number}>|undefined;
-export function syncResults({manual=false,poolId}:{manual?:boolean;poolId?:string}={}){
-  if(active)return active;
+export function syncResults({manual=false,poolId}:{manual?:boolean;poolId?:string}={}):Promise<{updated:number;errors:number;newWinners:number}>{
+  if(active)return manual?active.then(()=>syncResults({manual,poolId})):active;
   active=(async()=>{
     let updated=0,errors=0;
     const state=store.getState().vault;

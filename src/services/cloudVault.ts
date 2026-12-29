@@ -1,3 +1,5 @@
+import {key} from "../domain/lotteries";
+import {canonical} from "./vaultMerge";
 import {snapshotSchema, type Snapshot} from "../features/vault";
 import {supabase} from "./supabase";
 import {archiveFile, listArchivedFiles, fileFingerprint} from "./localVault";
@@ -13,14 +15,11 @@ export function parseCloudBackup(value:unknown):CloudBackup{
 // JSONB does not preserve object key order. Compare canonical snapshots before
 // treating a lost server acknowledgement as a conflicting edit.
 export function snapshotsEqual(left:Snapshot,right:Snapshot){
-  const canonical=(value:unknown)=>JSON.stringify(value,(_key,item:unknown)=>{
-    if(!item||typeof item!=="object"||Array.isArray(item))return item;
-    return Object.fromEntries(Object.entries(item).sort(([a],[b])=>a.localeCompare(b)));
-  });
-  return canonical(left)===canonical(right);
+  const ordered=(s:Snapshot)=>({...s,games:[...s.games].sort((a,b)=>a.id.localeCompare(b.id)),pools:[...s.pools].sort((a,b)=>a.id.localeCompare(b.id)),draws:[...s.draws].sort((a,b)=>key(a.mode,a.contest).localeCompare(key(b.mode,b.contest)))});
+  return canonical(ordered(left))===canonical(ordered(right));
 }
 export async function readCloudBackup(userId:string):Promise<CloudBackup|null>{
-  const {data,error}=await client().from("loteria_vaults").select("revision,updated_at,snapshot").eq("user_id",userId).maybeSingle();
+  const {data,error}=await client().from("loteria_vaults").select("revision,updated_at,snapshot").eq("user_id",userId).abortSignal(AbortSignal.timeout(12000)).maybeSingle();
   if(error)throw error;
   return data?parseCloudBackup(data):null;
 }
@@ -37,7 +36,7 @@ export async function saveCloudBackup(userId:string,snapshot:Snapshot,expectedRe
   const {data,error}=await (expectedRevision===null
     ?table.insert({...row,user_id:userId})
     :table.update(row).eq("user_id",userId).eq("revision",expectedRevision))
-    .select("revision,updated_at,snapshot").maybeSingle();
+    .select("revision,updated_at,snapshot").abortSignal(AbortSignal.timeout(12000)).maybeSingle();
   if(error)throw error;
   if(!data)throw Error("Backup conflict");
   return parseCloudBackup(data);

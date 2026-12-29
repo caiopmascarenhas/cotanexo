@@ -1,4 +1,5 @@
-import {ActionButton,ListSkeleton} from "./Feedback/Feedback";
+import {Skeleton} from "./Skeleton/Skeleton";
+import {ActionButton} from "./Feedback/Feedback";
 import ParticipantForm,{type Person} from "./ParticipantForm";
 import {useAccount} from "./AccountWorkspace";
 import {inviteAfterSave} from "../services/inviteAfterSave";
@@ -47,6 +48,7 @@ export default function GameForm({ existing, initialPoolId, close }: {
   const [items, setItems] = useState<ReceiptReview[]>([]);
   const [completed, setCompleted] = useState<Record<string, ReviewStatus>>({});
   const [progress, setProgress] = useState("");
+  const [pendingFiles,setPendingFiles]=useState<string[]>([]);
   const [error, setError] = useState<LocalizedMessage | null>(null);
   const processing = useRef<AbortController | null>(null);
   const preferredMode = useRef<Mode>("megasena");
@@ -69,7 +71,7 @@ export default function GameForm({ existing, initialPoolId, close }: {
     const controller = new AbortController();
     processing.current = controller;
     setError(null);
-    setProgress(t("preparing",{count:files.length}));
+    setPendingFiles(files.map(f=>f.name));setProgress(t("preparing",{count:files.length}));
     try {
       const unique:File[]=[];const seen=new Set([...(allowReimport?[]:games.flatMap(g=>g.sourceFingerprint?[g.sourceFingerprint]:[])),...fileMap.current.keys()]);let duplicates=0;
       for(const file of files){if(file.size>15*1024*1024){unique.push(file);continue;}const fp=await fileFingerprint(file);if(seen.has(fp)){duplicates++;continue;}seen.add(fp);fileMap.current.set(fp,file);unique.push(file);}
@@ -80,7 +82,7 @@ export default function GameForm({ existing, initialPoolId, close }: {
       if (!controller.signal.aborted) setError(messageFromError(err,{key:"error",ns:"screens.games.importReceipt"}));
     } finally {
       processing.current = null;
-      if (!controller.signal.aborted) setProgress("");
+      if (!controller.signal.aborted) {setProgress("");setPendingFiles([]);}
     }
   }
 
@@ -132,7 +134,7 @@ export default function GameForm({ existing, initialPoolId, close }: {
           {textOpen&&<div className="form"><label>{t("pasteText")}<textarea rows={5} maxLength={100000} value={rawText} onChange={e=>setRawText(e.target.value)}/></label><button className="primary" disabled={!rawText.trim()} onClick={()=>importText(rawText)}>{t("recognizeText")}</button></div>}
           <label className="check-label reimport-option"><input type="checkbox" checked={allowReimport} disabled={busy} onChange={e=>setAllowReimport(e.target.checked)}/>{t("allowReimport")}</label>
           {duplicateFiles>0&&<p className="notice warning">{t("duplicateFiles",{count:duplicateFiles})}</p>}
-          {progress && <><p role="status">{progress}</p><ListSkeleton count={2}/></>}
+          {progress&&<section className="receipt-queue" role="status" aria-busy="true"><p>{progress}</p><div className="receipt-queue-list">{pendingFiles.map((name,i)=><article className="receipt-queue-item" key={i}><Skeleton width={26} height={26} round/><div><b>{name}</b><Skeleton width="65%" height={13}/></div><Skeleton width={66} height={20}/></article>)}</div></section>}
           {error && <p role="alert" className="error">{formatMessage(error)}</p>}
           {items.length > 0 && (
             <section className="receipt-queue" aria-label={t("imported")}>

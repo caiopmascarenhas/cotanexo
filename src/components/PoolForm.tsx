@@ -10,7 +10,8 @@ import { Trash2, Users } from "lucide-react";
 import { Modal } from "./Shared";
 import { Select } from "./Pickers";
 import { poolSchema, type Pool, type Participant } from "../domain/pools";
-import { useAppDispatch } from "../app/hooks";
+import { useAppDispatch,useAppStore } from "../app/hooks";
+import {EMPTY_SNAPSHOT,mergeVault} from "../services/vaultMerge";
 import { savePool } from "../features/vault";
 
 export default function PoolForm({
@@ -24,6 +25,7 @@ export default function PoolForm({
 }) {
   const {t}=useTranslation("screens.pools.form");
   const dispatch = useAppDispatch();
+  const store=useAppStore();
   const account=useAccount();
   const [busy,setBusy]=useState(false);
   const [id]=useState(()=>pool?.id??crypto.randomUUID());
@@ -66,9 +68,20 @@ export default function PoolForm({
           }
           setBusy(true);setError(null);
           try{
-            dispatch(savePool(parsed.data));
+            let candidate=parsed.data;
+            if(pool){
+              if(account&&!await account.refresh())throw Error("sync");
+              const current=store.getState().vault.pools.entities[id];
+              if(!current){setError({key:"Este registro foi alterado em outra sessão. Reabra a edição para continuar."});return;}
+              const merged=mergeVault({...EMPTY_SNAPSHOT,pools:[pool]},{...EMPTY_SNAPSHOT,pools:[candidate]},{...EMPTY_SNAPSHOT,pools:[current]});
+              if(!merged.snapshot.pools.length||merged.conflicts){setError({key:"Este registro foi alterado em outra sessão. Reabra a edição para continuar."});return;}
+              candidate=merged.snapshot.pools[0];
+            }
+            dispatch(savePool(candidate));
             if(account&&!await account.flush())throw Error("sync");
-            if(!await inviteAfterSave(account?.flush,[{kind:"pool",id}],people.map(p=>({...p,paid:participants.find(m=>m.id===p.id)?.contributionPaid??false}))))throw Error("invite");
+            const current=store.getState().vault.pools.entities[id];
+            if(!current)throw Error("removed");
+            if(!await inviteAfterSave(account?.flush,[{kind:"pool",id}],people.filter(p=>current.participants.some(m=>m.id===p.id)).map(p=>({...p,paid:current.participants.find(m=>m.id===p.id)?.contributionPaid??false}))))throw Error("invite");
             onSaved(id);close();
           }catch{setError({key:"Não foi possível concluir. Confira os dados e tente novamente."});}finally{setBusy(false);}
         }}

@@ -50,5 +50,16 @@ export function downloadBlob(blob:Blob,name:string){
 
 export const readLegacySnapshot=()=>request<unknown>("state","readonly",s=>s.get("snapshot"),"");
 export const readLegacyFiles=()=>request<ArchivedFile[]>("receipts","readonly",s=>s.getAll(),"");
-export const readAccountDraft=(owner:string)=>request<unknown>("state","readonly",s=>s.get("draft"),owner);
-export const writeAccountDraft=(owner:string,draft:unknown)=>request("state","readwrite",s=>s.put(draft,"draft"),owner);
+export const readAccountDraft=(owner:string,slot="draft")=>request<unknown>("state","readonly",s=>s.get(slot),owner);
+export const writeAccountDraft=(owner:string,draft:unknown,slot="draft")=>request("state","readwrite",s=>s.put(draft,slot),owner);
+// IndexedDB read/modify/write happens in one transaction, so two tabs cannot
+// overwrite each other's recovery archives.
+export async function appendAccountRecovery(owner:string,entry:unknown){
+ const db=await database(owner);
+ return new Promise<void>((resolve,reject)=>{
+  const tx=db.transaction("state","readwrite"),store=tx.objectStore("state"),req=store.get("recoveries");
+  req.onsuccess=()=>{const old=Array.isArray(req.result)?req.result:[];store.put([...old,entry],"recoveries");};
+  tx.oncomplete=()=>resolve();
+  tx.onerror=tx.onabort=()=>reject(tx.error??req.error??Error("Storage error"));
+ });
+}

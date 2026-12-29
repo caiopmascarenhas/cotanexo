@@ -12,3 +12,25 @@
 @media (prefers-reduced-motion:reduce) { .skeleton { animation:none; background:#e6ede4; } }
 [data-theme="dark"] .skeleton,.dark .skeleton{background:linear-gradient(100deg,#293b32 25%,#41544a 48%,#293b32 72%);background-size:220% 100%}
 @media(prefers-reduced-motion:reduce){[data-theme="dark"] .skeleton,.dark .skeleton{background:#293b32}}
+
+/* Keep the measured layout and component tree during refetches. Only the
+   values/controls are painted as placeholders, never a different list type. */
+.skeleton-mask{pointer-events:none;--mask-fill:linear-gradient(100deg,#e6ede4 25%,#f5f8f3 48%,#e6ede4 72%)}
+.skeleton-mask :is(h1,h2,h3,h4,b,strong,small,p,.mode-tag,.status,.ball,.stat-icon,.item-participant-avatar,.friends-avatar,.archive-file-icon,.receipt-icon,.insight-track,.payment-track,.prize-table>div>span,.game-footer>span,.draw-meta>span,.contest-row-info>span,.contest-row-tail>span,.spending-chart>div>span,.muted,button,input:not([type=checkbox])){
+ color:transparent!important;text-shadow:none!important;background:var(--mask-fill)!important;background-size:220% 100%!important;animation:skeleton-shimmer 1.4s ease-in-out infinite;border-color:transparent!important;
+}
+.skeleton-mask :is(h1,h2,h3,h4,b,strong,small,p,.mode-tag,.game-footer>span,.muted){border-radius:5px}
+.skeleton-mask :is(h1,h2,h3,h4,small,p,.mode-tag,.game-footer>span){width:fit-content;max-width:100%}
+.skeleton-mask :is(svg,.mode-tag>span,.payment-track:after,.insight-track>i){visibility:hidden}
+.skeleton-mask :is(.status,.ball){color:transparent!important}
+.skeleton-mask button :is(span,b,strong,small){color:transparent!important;background:none!important;animation:none}
+.skeleton-mask :is(.item-participant-info,.friends-info,.archive-file-info) :is(b,strong,small){width:fit-content;max-width:100%}
+.skeleton-mask .insight-track{height:8px}
+[data-theme=dark] .skeleton-mask{--mask-fill:linear-gradient(100deg,#293b32 25%,#41544a 48%,#293b32 72%)}
+@media(prefers-reduced-motion:reduce){.skeleton-mask *{animation:none!important}}
+.skeleton-card-buttons{display:flex;gap:5px;align-items:center}
+.skeleton-card-buttons .skeleton{border-radius:9px}
+.skeleton-game-heading{display:grid;gap:6px}
+.skeleton-friend-actions{display:flex;gap:8px;justify-content:flex-end}
+
+.skeleton-ball{position:relative;padding:0!important;border:0!important;background:transparent!important;overflow:hidden}.skeleton-ball .skeleton{width:100%;height:100%;min-height:0}.contest-row .skeleton-ball .skeleton{height:100%}
