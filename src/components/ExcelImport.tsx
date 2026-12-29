@@ -23,6 +23,7 @@ import { useGetDrawQuery } from "../services/lotteryApi";
 import "./reportResponsive.css";
 import DetectedParticipants from "./DetectedParticipants";
 import PoolForm from "./PoolForm";
+import PoolBudgetSummary from "./PoolBudgetSummary";
 import {uniqueParticipantNames} from "../domain/participantDetection";
 
 const newPerson = newManualParticipant;
@@ -171,7 +172,7 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
           </div>)}
           <button type="button" className="secondary" disabled={people.length>=500} onClick={()=>setPeople(old=>[...old,newPerson()])}>{t("addParticipant")}</button>
           <small>{contributionMode==="shares"?t("shareSummary",{count:participants.reduce((s,p)=>s+p.shares,0)}):t("memberCount",{count:participants.length})}</small>
-          {(contributionMode==="custom_split"||contributionMode==="equal_split")&&<small className={customInvalid||invalidEqual?"error":""}>{t("contributionTotal",{entered:money(contributionMode==="custom_split"?customTotal/100:(equalCents??0)*participants.length),total:money(total)})}</small>}
+          {(contributionMode==="custom_split"||contributionMode==="equal_split")&&<PoolBudgetSummary plannedCents={customInvalid||invalidEqual?null:contributionMode==="custom_split"?customTotal:Math.round((equalCents??0)*100)*participants.length} costCents={Math.round(total*100)}/>}
         </section>}
         <p>{t("summary",{selected:selected.length,invalid:invalid.length})} · {money(total)}</p>
         {invalid.length>0&&<p className="notice">{t("reviewHint")}</p>}

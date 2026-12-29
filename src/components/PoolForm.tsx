@@ -13,7 +13,7 @@ import { divisionFields,isManualParticipant,newManualParticipant,poolSchema,sugg
 import { useAppDispatch,useAppStore,useAppSelector } from "../app/hooks";
 import {EMPTY_SNAPSHOT,mergeVault} from "../services/vaultMerge";
 import { savePool } from "../features/vault";
-import {money} from "../domain/lotteries";
+import PoolBudgetSummary from "./PoolBudgetSummary";
 import {usesShares,isCustom,type DivisionMode} from "../domain/poolDivision";
 import "./poolDivision.css";
 import "./manualParticipants.css";
@@ -157,7 +157,7 @@ export default function PoolForm({
           selectedContent={memberId=>{const p=participants.find(m=>m.id===memberId);return p?details(p):null;}}
           unlistedContent={friendIds=>participants.filter(p=>!isManualParticipant(p)&&p.id!==ownerId&&!friendIds.includes(p.id)).map(p=><div className="participant-editor" key={p.id}><div className="spread"><b>{p.name}</b><button type="button" className="icon-btn" disabled={busy} aria-label={t("label11")+p.name} onClick={()=>remove(p.id)}><Trash2 size={17}/></button></div>{details(p)}</div>)}
         /></section>
-        {(contributionMode==="equal_split"||contributionMode==="custom_split")&&<div className="notice"><strong>{t("plannedAmount",{value:money(planned/100)})}</strong><small>{t("actualCost",{value:money(linkedCost/100)})}</small>{planned!==linkedCost&&<small>{t(planned>linkedCost?"plannedSurplus":"plannedDeficit",{value:money(Math.abs(planned-linkedCost)/100)})}</small>}</div>}
+        {(contributionMode==="equal_split"||contributionMode==="custom_split")&&<PoolBudgetSummary plannedCents={contributionMode==="custom_split"&&participants.some(p=>p.contributionWeight===undefined)?null:planned} costCents={linkedCost}/>}
         {!participantsOnly&&<>
         <label>
           {t("label17")}

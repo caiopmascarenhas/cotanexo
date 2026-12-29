@@ -38,6 +38,7 @@ import { lotteryApi } from "../services/lotteryApi";
 import { Balls, ModeTag, Modal, Pagination } from "./Shared";
 
 import PoolForm from "./PoolForm";
+import PoolBudgetSummary from "./PoolBudgetSummary";
 import PoolGameCosts from "./PoolGameCosts";
 import PoolGameRemoval from "./PoolGameRemoval";
 import DeletePool from "./DeletePool";
@@ -371,7 +372,7 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onManageP
                 {t("As cotas não atribuídas permanecem separadas no rateio e não são distribuídas entre os participantes cadastrados.")}
               </div>
             )}
-            {stats.fixedBudget&&<div className="notice form"><div className="spread"><span>{t("Total de contribuições previstas")}</span><strong>{cash(stats.agreedTotal)}</strong></div><div className="spread"><span>{t("Valor dos comprovantes")}</span><strong>{cash(stats.totalCost)}</strong></div><div className="spread"><span>{t(stats.fundingBalance>0?"Excedente previsto":stats.fundingBalance<0?"Valor que falta cobrir":"Orçamento equilibrado")}</span><strong>{cash(Math.abs(stats.fundingBalance))}</strong></div><small>{t("Contribuições combinadas não alteram o custo dos jogos nem representam dinheiro já recebido.")}</small></div>}
+            {stats.fixedBudget&&<PoolBudgetSummary plannedCents={stats.agreedTotal} costCents={stats.totalCost} showExplanation/>}
             {memberError&&<p className="notice warning">{t("Não foi possível concluir. Confira os dados e tente novamente.")}</p>}
             {roster.length > 0 || stats.contribution.unassigned>0 || stats.payout.unassigned>0 || stats.unassignedShares>0 ? (
               <div className="participant-table">

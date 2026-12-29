@@ -1,0 +1,110 @@
+.pool-budget-summary{
+  display:grid;
+  gap:10px;
+  padding:14px;
+  min-width:0;
+  width:100%;
+  border:1px solid var(--line);
+  border-radius:14px;
+  background:var(--surface);
+  color:inherit;
+}
+.pool-budget-values{
+  display:grid;
+  gap:0;
+  min-width:0;
+  margin:0;
+}
+.pool-budget-line{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,max-content);
+  align-items:baseline;
+  column-gap:16px;
+  row-gap:4px;
+  padding:9px 0;
+  min-width:0;
+}
+.pool-budget-line dt{
+  margin:0;
+  min-width:0;
+  color:var(--muted);
+  font-size:13px;
+  font-weight:500;
+  line-height:1.45;
+  overflow-wrap:anywhere;
+}
+.pool-budget-line dd{
+  margin:0;
+  min-width:0;
+  max-width:100%;
+  color:inherit;
+  text-align:right;
+  font-size:14px;
+  font-weight:600;
+  font-variant-numeric:tabular-nums;
+  line-height:1.35;
+  overflow-wrap:anywhere;
+}
+.pool-budget-planned{
+  padding-top:0;
+}
+.pool-budget-planned dt{
+  color:inherit;
+  font-weight:650;
+}
+.pool-budget-planned dd{
+  font-size:18px;
+  letter-spacing:-.025em;
+  font-weight:750;
+}
+.pool-budget-balance{
+  margin-top:8px;
+  padding:12px;
+  border-radius:10px;
+  background:#f1f4f1;
+}
+.pool-budget-balance dt,.pool-budget-balance dd{
+  color:inherit;
+  font-weight:650;
+}
+.pool-budget-balance dd{
+  font-size:15px;
+}
+.pool-budget-balance.is-surplus,.pool-budget-balance.is-balanced{
+  background:#e7f2e3;
+  color:#24543d;
+}
+.pool-budget-balance.is-deficit{
+  background:#fff2d9;
+  color:#795817;
+}
+.pool-budget-balance.is-neutral{
+  color:var(--muted);
+}
+.pool-budget-note{
+  display:block;
+  margin:0;
+  font-size:12px;
+  line-height:1.45;
+  color:var(--muted);
+}
+[data-theme="dark"] .pool-budget-balance{
+  background:#2c3832;
+}
+[data-theme="dark"] .pool-budget-balance.is-surplus,[data-theme="dark"] .pool-budget-balance.is-balanced{
+  background:#263d30;
+  color:#c6e5cd;
+}
+[data-theme="dark"] .pool-budget-balance.is-deficit{
+  background:#44391e;
+  color:#f4d991;
+}
+@media(max-width:480px){
+  .pool-budget-summary{padding:12px;}
+  .pool-budget-line{column-gap:10px;}
+  .pool-budget-balance{padding:10px;}
+  .pool-budget-planned dd{font-size:16px;}
+}
+@media(max-width:340px){
+  .pool-budget-line{grid-template-columns:minmax(0,1fr) minmax(0,49%);}
+}
