@@ -9,10 +9,11 @@ import { useState } from "react";
 import { Trash2,UserRoundPlus } from "lucide-react";
 import { Modal } from "./Shared";
 import { Select } from "./Pickers";
-import { divisionFields,isManualParticipant,newManualParticipant,poolSchema, type Pool, type Participant } from "../domain/pools";
-import { useAppDispatch,useAppStore } from "../app/hooks";
+import { divisionFields,isManualParticipant,newManualParticipant,poolSchema,suggestedEqualContribution,cents, type Pool, type Participant } from "../domain/pools";
+import { useAppDispatch,useAppStore,useAppSelector } from "../app/hooks";
 import {EMPTY_SNAPSHOT,mergeVault} from "../services/vaultMerge";
 import { savePool } from "../features/vault";
+import {money} from "../domain/lotteries";
 import {usesShares,isCustom,type DivisionMode} from "../domain/poolDivision";
 import "./poolDivision.css";
 import "./manualParticipants.css";
@@ -37,6 +38,9 @@ export default function PoolForm({
   const dispatch = useAppDispatch();
   const store=useAppStore();
   const account=useAccount();
+  const linkedGames=useAppSelector(s=>s.vault.entities);
+  const initialEqual=pool?suggestedEqualContribution(pool,Object.values(store.getState().vault.entities)):undefined;
+  const [equalAmount,setEqualAmount]=useState(()=>initialEqual===undefined?"":String(initialEqual/100));
   const [busy,setBusy]=useState(false);
   const [id]=useState(()=>pool?.id??crypto.randomUUID());
   const [people,setPeople]=useState<Person[]>([]);
@@ -53,6 +57,9 @@ export default function PoolForm({
   const shareBased=usesShares(contributionMode);
   const custom=isCustom(contributionMode);
   const total = participants.reduce((s,p)=>s+p.shares,0);
+  const linkedCost=Object.values(linkedGames).filter(g=>g.poolId===id).reduce((sum,g)=>sum+cents(g.cost),0);
+  const equalCents=equalAmount.trim()===""?undefined:Math.round(Number(equalAmount)*100);
+  const planned=contributionMode==="equal_split"?(equalCents??(participants.length?Math.round(linkedCost/participants.length):0))*participants.length:participants.reduce((sum,p)=>sum+(p.contributionWeight??0),0);
   const ownerId=account?"owner:"+account.user.id:undefined;
   const ownerName=String(account?.user.user_metadata?.nickname||account?.user.user_metadata?.name||account?.user.email||"").slice(0,100);
   const addManual=()=>{if(busy||participants.length>=500)return;const p=newManualParticipant();setParticipants(old=>old.length>=500?old:[...old,p]);setNewManualId(p.id);};
@@ -64,7 +71,7 @@ export default function PoolForm({
     );
   const details=(p:Participant)=><>
     {shareBased&&<label>{t("label14")}<input required type="number" min="1" max="1000000" step="1" inputMode="numeric" value={p.shares||""} onChange={e=>update(p.id,{shares:Number(e.target.value)})}/></label>}
-    {custom&&<label>{t("weight")}<input required type="number" min="0" max="1000000000" step="0.01" inputMode="decimal" value={p.contributionWeight===undefined?"":p.contributionWeight/100} onChange={e=>update(p.id,{contributionWeight:e.target.value===""?undefined:Math.round(Number(e.target.value)*100)})}/></label>}
+    {custom&&<label>{t(contributionMode==="custom_split"?"individualAmount":"weight")}<input required type="number" min="0" max="1000000000" step="0.01" inputMode="decimal" value={p.contributionWeight===undefined?"":p.contributionWeight/100} onChange={e=>update(p.id,{contributionWeight:e.target.value===""?undefined:Math.round(Number(e.target.value)*100)})}/></label>}
     <PaymentSwitch checked={p.contributionPaid} label={t("label15")} disabled={busy} onChange={contributionPaid=>update(p.id,{contributionPaid})}/>
   </>;
   return (
@@ -78,10 +85,11 @@ export default function PoolForm({
             id,
             name,
             ...divisionFields(contributionMode,Number(shares),participants),
+            equalContributionCents:contributionMode==="equal_split"?equalCents:undefined,
             note,agreement,transactions:pool?.transactions,
             createdAt: pool?.createdAt ?? new Date().toISOString(),
           });
-          if (custom && (!participants.some(p=>(p.contributionWeight??0)>0)||participants.some(p=>p.contributionWeight===undefined)||(shareBased&&total!==Number(shares)))) { setError({key:"customError",ns:"screens.pools.form"}); return; }
+          if (custom && (participants.length>0&&(!participants.some(p=>(p.contributionWeight??0)>0)||participants.some(p=>p.contributionWeight===undefined))||(shareBased&&total!==Number(shares)))) { setError({key:"customError",ns:"screens.pools.form"}); return; }
           if (!parsed.success) {
             const issue = parsed.error.issues[0];
             setError(issue?.code === "custom" ? {key:issue.message} : {key:"label2",ns:"screens.pools.form"});
@@ -101,7 +109,7 @@ export default function PoolForm({
             dispatch(savePool(candidate));
             if(account&&!await account.flush())throw Error("sync");
             const current=store.getState().vault.pools.entities[id];
-            if(!current||candidate.participants.some(p=>!current.participants.some(m=>m.id===p.id&&m.name===p.name&&m.contributionPaid===p.contributionPaid&&m.shares===p.shares&&m.contributionWeight===p.contributionWeight))||originalPool?.participants.some(p=>!candidate.participants.some(m=>m.id===p.id)&&current.participants.some(m=>m.id===p.id)))throw Error("removed");
+            if(!current||(candidate.equalContributionCents!==undefined&&current.equalContributionCents!==candidate.equalContributionCents)||candidate.participants.some(p=>!current.participants.some(m=>m.id===p.id&&m.name===p.name&&m.contributionPaid===p.contributionPaid&&m.shares===p.shares&&m.contributionWeight===p.contributionWeight))||originalPool?.participants.some(p=>!candidate.participants.some(m=>m.id===p.id)&&current.participants.some(m=>m.id===p.id)))throw Error("removed");
             if(!await inviteAfterSave(account?.flush,[{kind:"pool",id}],people.filter(p=>current.participants.some(m=>m.id===p.id)).map(p=>({...p,paid:current.participants.find(m=>m.id===p.id)?.contributionPaid??false}))))throw Error("invite");
             onSaved(id);close();
           }catch{setError({key:"Não foi possível concluir. Confira os dados e tente novamente."});}finally{setBusy(false);}
@@ -118,7 +126,7 @@ export default function PoolForm({
           />
         </label></>}
         <label>{t("contributionMode")}
-          <Select value={contributionMode} onChange={e=>{setContributionMode(e.target.value as DivisionMode);setError(null);}}>
+          <Select value={contributionMode} onChange={e=>{const mode=e.target.value as DivisionMode;setContributionMode(mode);if(mode==="equal_split"&&!equalAmount&&participants.length&&linkedCost>0)setEqualAmount(String(Math.round(linkedCost/participants.length)/100));setError(null);}}>
             <option value="equal_split">{t("equalCosts")}</option>
             <option value="shares">{t("byShares")}</option>
             <option value="custom_split">{t("customCosts")}</option>
@@ -127,6 +135,7 @@ export default function PoolForm({
           </Select>
           <small>{t(contributionMode==="equal_split"?"equalHint":contributionMode==="custom_split"?"customHint":contributionMode==="shares"?"sharesHint":"legacyHint")}</small>
         </label>
+        {contributionMode==="equal_split"&&<label>{t("equalAmount")}<input type="number" min="0" max="1000000000" step="0.01" inputMode="decimal" value={equalAmount} required={initialEqual!==undefined} disabled={busy} placeholder={t("equalAmountPlaceholder")} onChange={e=>setEqualAmount(e.target.value)}/><small>{t("equalAmountHint")}</small></label>}
         {shareBased&&<label>
           {t("label6")}
           <input required type="number" min="1" max="1000000" step="1" inputMode="numeric" placeholder={t("label7")} value={shares} onChange={e=>setShares(e.target.value)}/>
@@ -148,6 +157,7 @@ export default function PoolForm({
           selectedContent={memberId=>{const p=participants.find(m=>m.id===memberId);return p?details(p):null;}}
           unlistedContent={friendIds=>participants.filter(p=>!isManualParticipant(p)&&p.id!==ownerId&&!friendIds.includes(p.id)).map(p=><div className="participant-editor" key={p.id}><div className="spread"><b>{p.name}</b><button type="button" className="icon-btn" disabled={busy} aria-label={t("label11")+p.name} onClick={()=>remove(p.id)}><Trash2 size={17}/></button></div>{details(p)}</div>)}
         /></section>
+        {(contributionMode==="equal_split"||contributionMode==="custom_split")&&<div className="notice"><strong>{t("plannedAmount",{value:money(planned/100)})}</strong><small>{t("actualCost",{value:money(linkedCost/100)})}</small>{planned!==linkedCost&&<small>{t(planned>linkedCost?"plannedSurplus":"plannedDeficit",{value:money(Math.abs(planned-linkedCost)/100)})}</small>}</div>}
         {!participantsOnly&&<>
         <label>
           {t("label17")}

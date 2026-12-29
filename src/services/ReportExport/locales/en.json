@@ -27,7 +27,7 @@
   "members": "Participants",
   "member": "Participant",
   "shares": "Shares",
-  "contribution": "Contribution (R$)",
+  "contribution": "Agreed contribution (R$)",
   "payment": "Payment",
   "checked": "Checked",
   "partial": "Partial",
@@ -40,5 +40,8 @@
   "kind": "Type",
   "ledger": "Transactions",
   "payout": "Prize distributed",
-  "division": "Split method"
+  "division": "Split method",
+  "planned": "Planned contributions (R$)",
+  "balance": "Expected balance (R$)",
+  "allocatedCost": "Allocated cost (R$)"
 }

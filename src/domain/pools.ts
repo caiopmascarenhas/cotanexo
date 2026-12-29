@@ -17,6 +17,7 @@ export const poolSchema = z
     name: z.string().trim().min(1).max(120),
     totalShares: sharesSchema,
     contributionMode: z.enum(divisionModes).optional(),
+    equalContributionCents: z.number().int().nonnegative().max(100000000000).optional(),
     participants: z.array(participantSchema).max(500),
     note: z.string().max(1000),
     agreement: z.string().max(5000).optional(),
@@ -53,6 +54,21 @@ export const isManualParticipant=(p:Pick<Participant,"id">)=>p.id.startsWith("ma
 export function divisionFields(mode:DivisionMode,totalShares:number,participants:Participant[]){
  const normalized=participants.map(p=>({...p,shares:usesShares(mode)?p.shares:1,contributionWeight:isCustom(mode)?p.contributionWeight:undefined}));
  return {contributionMode:mode,totalShares:usesShares(mode)?totalShares:Math.max(1,normalized.length),participants:normalized};
+}
+// The agreed contribution is a budget, not a new ticket cost. Legacy equal
+// pools without a stored amount get a suggestion from the existing expense.
+export function suggestedEqualContribution(pool:Pick<Pool,"id"|"participants"|"contributionMode"|"equalContributionCents">,games:readonly Game[]):number|undefined{
+ if(pool.contributionMode!=="equal_split")return undefined;
+ if(pool.equalContributionCents!==undefined)return pool.equalContributionCents;
+ if(!pool.participants.length)return undefined;
+ const cost=games.filter(g=>g.poolId===pool.id).reduce((sum,g)=>sum+cents(g.cost),0);
+ return cost>0?Math.min(100000000000,Math.round(cost/pool.participants.length)):undefined;
+}
+export function preserveEqualContribution(previous:Pool|undefined,next:Pool,games:readonly Game[]):Pool{
+ if(next.contributionMode!=="equal_split"){const {equalContributionCents:_,...rest}=next;return rest;}
+ if(next.equalContributionCents!==undefined||previous?.contributionMode!=="equal_split")return next;
+ const fixed=suggestedEqualContribution(previous,games);
+ return fixed===undefined?next:{...next,equalContributionCents:fixed};
 }
 export function divisionPercent(pool:Pick<Pool,"totalShares"|"participants"|"contributionMode">,p:Participant){
  const mode=pool.contributionMode;
@@ -198,5 +214,16 @@ export function summarizePool(
       ?allocateCents(cost,p.length,p.map(m=>({...m,shares:1})))
       :allocateCents(cost,s,p));
   }
-  return {linked,assessments,totalCost,knownPrize,open,completed,assigned,unassignedShares:shareBased?pool.totalShares-assigned:0,payout,contribution,historicalParticipants:[...historical.values()]};
+  // Historical expense/prize allocations are never overwritten by a budget
+  // change. For active members, agreed amounts are fixed independently.
+  const fixedBudget=pool.contributionMode==="equal_split"||pool.contributionMode==="custom_split";
+  const agreedByParticipant={...contribution.byParticipant};
+  if(fixedBudget){
+    const equal=suggestedEqualContribution(pool,linked);
+    for(const p of pool.participants){
+      agreedByParticipant[p.id]=pool.contributionMode==="equal_split"?equal??0:p.contributionWeight??0;
+    }
+  }
+  const agreedTotal=Object.values(agreedByParticipant).reduce((sum,value)=>sum+value,0);
+  return {linked,assessments,totalCost,knownPrize,open,completed,assigned,unassignedShares:shareBased?pool.totalShares-assigned:0,payout,contribution,agreedByParticipant,agreedTotal,fundingBalance:agreedTotal-totalCost,fixedBudget,historicalParticipants:[...historical.values()]};
 }

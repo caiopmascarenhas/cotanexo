@@ -371,13 +371,14 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onManageP
                 {t("As cotas não atribuídas permanecem separadas no rateio e não são distribuídas entre os participantes cadastrados.")}
               </div>
             )}
+            {stats.fixedBudget&&<div className="notice form"><div className="spread"><span>{t("Total de contribuições previstas")}</span><strong>{cash(stats.agreedTotal)}</strong></div><div className="spread"><span>{t("Valor dos comprovantes")}</span><strong>{cash(stats.totalCost)}</strong></div><div className="spread"><span>{t(stats.fundingBalance>0?"Excedente previsto":stats.fundingBalance<0?"Valor que falta cobrir":"Orçamento equilibrado")}</span><strong>{cash(Math.abs(stats.fundingBalance))}</strong></div><small>{t("Contribuições combinadas não alteram o custo dos jogos nem representam dinheiro já recebido.")}</small></div>}
             {memberError&&<p className="notice warning">{t("Não foi possível concluir. Confira os dados e tente novamente.")}</p>}
             {roster.length > 0 || stats.contribution.unassigned>0 || stats.payout.unassigned>0 || stats.unassignedShares>0 ? (
               <div className="participant-table">
                 <div className="participant-table-header">
                   <span>{t("Participante")}</span>
                   <span>{t(shareBased?"Cotas":"Percentual")}</span>
-                  <span>{t("Contribuição calculada")}</span>
+                  <span>{t(stats.fixedBudget?"Contribuição combinada":"Contribuição calculada")}</span>
                   <span>
                     {stats.completed ? t("Prêmio calculado") : t("Prêmio conhecido")}
                   </span>
@@ -413,7 +414,7 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onManageP
                         {pool.participants.some(m=>m.id===p.id)?<>{shareBased&&p.shares}<small>{divisionPercent(pool,p).toLocaleString(i18n.resolvedLanguage,{maximumFractionDigits:2})}%</small></>:"—"}
                       </span>
                       <span data-label={t("Contribuição")}>
-                        {cash(stats.contribution.byParticipant[p.id] ?? 0)}
+                        {cash(stats.agreedByParticipant[p.id] ?? 0)}{stats.fixedBudget&&(stats.agreedByParticipant[p.id]??0)!==(stats.contribution.byParticipant[p.id]??0)&&<small>{t("Custo rateado")}: {cash(stats.contribution.byParticipant[p.id]??0)}</small>}
                       </span>
                       <strong data-label={t("Prêmio")}>
                         {cash(stats.payout.byParticipant[p.id] ?? 0)}
@@ -422,7 +423,7 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onManageP
                   ))}
                 {(stats.unassignedShares>0||stats.contribution.unassigned>0||stats.payout.unassigned>0) && (
                   <div className="participant-table-row unassigned-row">
-                    <div>{t("Não atribuídas")}</div>
+                    <div>{t(stats.fixedBudget?"Custo ou prêmio não atribuído":"Não atribuídas")}</div>
                     <span data-label={t(shareBased?"Cotas":"Percentual")}>{shareBased&&stats.unassignedShares?stats.unassignedShares:"—"}</span>
                     <span data-label={t("Contribuição")}>
                       {cash(stats.contribution.unassigned)}

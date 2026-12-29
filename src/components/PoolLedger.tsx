@@ -17,9 +17,9 @@ export default function PoolLedger({pool,games,draws}:{pool:Pool;games:Game[];dr
   const value=parseAmount(amount),total=stats.historicalParticipants.map(p=>{
     const paid=entries.filter(e=>e.participantId===p.id&&e.kind==="contribution").reduce((sum,e)=>sum+e.amountCents,0);
     const received=entries.filter(e=>e.participantId===p.id&&e.kind==="payout").reduce((sum,e)=>sum+e.amountCents,0);
-    return {p,paid,received,owed:Math.max(0,(stats.contribution.byParticipant[p.id]??0)-paid),prize:Math.max(0,(stats.payout.byParticipant[p.id]??0)-received)};
+    return {p,paid,received,owed:p.contributionPaid?0:Math.max(0,(stats.agreedByParticipant[p.id]??0)-paid),prize:Math.max(0,(stats.payout.byParticipant[p.id]??0)-received)};
   });
-  const summary=[pool.name,t("Valor dos comprovantes")+": "+money(stats.totalCost/100),t("Prêmios conhecidos")+": "+money(stats.knownPrize/100),...total.map(x=>x.p.name+" — "+t("Contribuição registrada")+": "+money(x.paid/100)+" · "+t("Prêmio calculado")+": "+money((stats.payout.byParticipant[x.p.id]??0)/100)),...stats.linked.map(g=>modes[displayMode(g.mode,g.contest)].name+" #"+g.contest+": "+g.numbers.join(" ")),t("Confirme os resultados oficiais antes de efetuar pagamentos.")].join("\n");
+  const summary=[pool.name,t("Valor dos comprovantes")+": "+money(stats.totalCost/100),t("Prêmios conhecidos")+": "+money(stats.knownPrize/100),...(stats.fixedBudget?[t("Total de contribuições previstas")+": "+money(stats.agreedTotal/100)]:[]),...total.map(x=>x.p.name+" — "+t("Contribuição combinada")+": "+money((stats.agreedByParticipant[x.p.id]??0)/100)+" · "+t("Contribuição registrada")+": "+money(x.paid/100)+" · "+t("Prêmio calculado")+": "+money((stats.payout.byParticipant[x.p.id]??0)/100)),...stats.linked.map(g=>modes[displayMode(g.mode,g.contest)].name+" #"+g.contest+": "+g.numbers.join(" ")),t("Confirme os resultados oficiais antes de efetuar pagamentos.")].join("\n");
   return <section className="panel pool-participants">
     <div className="spread"><h2>{t("Histórico financeiro")}</h2><button className="secondary" onClick={()=>{setMember(stats.historicalParticipants[0]?.id??"");setOpen(true);}}>{t("Registrar movimentação")}</button></div>
     <p>{t("Apenas registros manuais. Nenhum pagamento é executado pelo aplicativo.")}</p>

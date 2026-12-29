@@ -13,22 +13,25 @@ describe("campos específicos da divisão do bolão",()=>{
   await i18n.changeLanguage("pt-BR");
   const markup=html();
   expect(markup).toContain("Igual por participante");
+  expect(markup).toContain("Valor combinado por participante (R$)");
   expect(markup).toContain("Adicionar participante manualmente");
   expect(markup).not.toContain("Total de cotas do comprovante");
   expect(markup.match(/>Participantes<\/h3>/g)).toHaveLength(1);
  });
  it("abre a gestão de um bolão existente com o cadastro manual antes dos amigos",()=>{
   const markup=renderToStaticMarkup(<Provider store={store}><PoolForm pool={{...base,contributionMode:"equal_split"}} participantsOnly close={()=>{}} onSaved={()=>{}}/></Provider>);
-  expect(markup).toContain("Salvar participantes");expect(markup).toContain("recalculado automaticamente");expect(markup).not.toContain("Recalcular o rateio dos jogos já vinculados");expect(markup).toContain("Pessoas sem conta");expect(markup.indexOf("Adicionar participante manualmente")).toBeLessThan(markup.indexOf("Amigos da sua lista"));
+  expect(markup).toContain("Salvar participantes");expect(markup).toContain("recalculados automaticamente");expect(markup).not.toContain("Recalcular o rateio dos jogos já vinculados");expect(markup).toContain("Pessoas sem conta");expect(markup.indexOf("Adicionar participante manualmente")).toBeLessThan(markup.indexOf("Amigos da sua lista"));
  });
  it("apresenta somente cotas no modo proporcional",()=>{
   const markup=html({...base,contributionMode:"shares"});
   expect(markup).toContain("Total de cotas do comprovante");
-  expect(markup).not.toContain("Valor de referência (R$)");
+  expect(markup).not.toContain("Valor combinado por participante (R$)");
+  expect(markup).not.toContain("Contribuição individual (R$)");
  });
  it("apresenta somente valores no modo personalizado",()=>{
   const markup=html({...base,contributionMode:"custom_split"});
-  expect(markup).toContain("Valor de referência (R$)");
+  expect(markup).toContain("Contribuição individual (R$)");
+  expect(markup).not.toContain("Valor combinado por participante (R$)");
   expect(markup).not.toContain("Total de cotas do comprovante");
   expect(markup).toContain("Pagamento confirmado");
  });

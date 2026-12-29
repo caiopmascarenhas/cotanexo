@@ -48,12 +48,14 @@
   "contributionMode": "Split method",
   "byShares": "Proportional to shares",
   "customCosts": "Custom amounts",
-  "participantCost": "Amount contributed",
-  "contributionTotal": "Contributions: {{entered}} of {{total}}. Amounts must add up to the game costs.",
+  "participantCost": "Individual contribution (R$)",
+  "contributionTotal": "Planned contributions: {{entered}} · game cost: {{total}}. The difference will be visible in the pool.",
   "fileDuplicates": "{{count}} previously recorded file(s) were skipped.",
   "allowReimport": "Allow reimporting previously recorded files",
   "contestMismatch": "This draw does not belong to the selected lottery. Choose the corresponding Mega-Sena or Mega da Virada.",
-  "equalSplitHint": "Registered participants split cost and prize equally. No shares are needed.",
-  "customSplitHint": "Enter each person’s contribution; prizes follow the same proportion. The sum must match the games’ total.",
-  "memberCount": "{{count}} participant(s)"
+  "equalSplitHint": "Everyone contributes the same fixed amount. The prize is split equally.",
+  "customSplitHint": "Enter each person's individual contribution. Amounts stay fixed; the prize follows the agreed proportions.",
+  "memberCount": "{{count}} participant(s)",
+  "equalAmount": "Agreed amount per participant (R$)",
+  "equalAmountHint": "If not entered, we suggest the cost per person. The amount is fixed when saving the pool."
 }

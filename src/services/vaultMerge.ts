@@ -32,6 +32,7 @@ export function mergeVault(base:Snapshot,local:Snapshot,remote:Snapshot):MergeRe
    agreement:choose(b.agreement,l.agreement,r.agreement),
    totalShares:choose(b.totalShares,l.totalShares,r.totalShares),
    contributionMode:choose(b.contributionMode,l.contributionMode,r.contributionMode),
+   equalContributionCents:choose(b.equalContributionCents,l.equalContributionCents,r.equalContributionCents),
    participants:keyed(b.participants,l.participants,r.participants,p=>p.id),
    transactions:keyed(b.transactions??[],l.transactions??[],r.transactions??[],p=>p.id),
   };

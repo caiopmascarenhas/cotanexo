@@ -41,7 +41,7 @@ export default function Insights({onGames,onPrizes,onPools,onCheck,syncing}:{onG
   const v=useAppSelector(s=>s.vault);
   const games=gameSelectors.selectAll(v),pools=poolSelectors.selectAll(v.pools);
   const winners=games.filter(g=>assess(g,v.draws[key(g.mode,g.contest)]).status==="won"&&!g.claimedAt);
-  const owed=pools.reduce((n,p)=>{const summary=summarizePool(p,games,v.draws);return n+summary.historicalParticipants.filter(m=>!m.contributionPaid&&(summary.contribution.byParticipant[m.id]??0)>(p.transactions??[]).filter(e=>e.participantId===m.id&&e.kind==="contribution").reduce((sum,e)=>sum+e.amountCents,0)).length;},0);
+  const owed=pools.reduce((n,p)=>{const summary=summarizePool(p,games,v.draws);return n+summary.historicalParticipants.filter(m=>!m.contributionPaid&&(summary.agreedByParticipant[m.id]??0)>(p.transactions??[]).filter(e=>e.participantId===m.id&&e.kind==="contribution").reduce((sum,e)=>sum+e.amountCents,0)).length;},0);
   const counts={games:games.filter(g=>needsGameReview(assess(g,v.draws[key(g.mode,g.contest)]))).length,prizes:winners.length,contributions:owed};
   const deadlines=winners.flatMap(g=>{const d=claimDeadline(v.draws[key(g.mode,g.contest)]?.date);return d?[d]:[];}).sort();
   const spent=registeredCost(games),known=games.reduce((sum,g)=>sum+(assess(g,v.draws[key(g.mode,g.contest)]).prize??0),0);

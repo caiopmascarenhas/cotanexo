@@ -76,6 +76,7 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
   
   const [contributionMode,setContributionMode]=useState<"equal_split"|"shares"|"custom_split">("equal_split");
   const [contributions,setContributions]=useState<Record<string,string>>({});
+  const [equalAmount,setEqualAmount]=useState("");
   const [page,setPage]=useState(1);
   const [editing,setEditing]=useState<string|null>(null);
   const contestConflict=!!mode&&contest>0&&!contestMatchesMode(mode,contest);
@@ -101,13 +102,15 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
   const selected=calculated.filter(r=>r.game&&!excluded.includes(r.id));
   const invalid=calculated.filter(r=>!r.game&&!excluded.includes(r.id));
   const participants=people.map(p=>({...p,shares:contributionMode==="shares"?p.shares:1,contributionWeight:contributionMode==="custom_split"?Math.round((parseAmount(contributions[p.id])??0)*100):undefined}));
-  const parsedPool=poolSchema.safeParse({id:"preview",name,...divisionFields(contributionMode,participants.reduce((s,p)=>s+p.shares,0),participants),note:"",createdAt:new Date().toISOString()});
   const signatures=selected.map(r=>gameSignature(r.game!));
   const currentSignatures=new Set(games.map(gameSignature));
   const duplicateCount=signatures.length-new Set(signatures).size+new Set(signatures.filter(s=>currentSignatures.has(s))).size;
   const total=selected.reduce((s,r)=>s+Math.round(r.game!.cost*100),0)/100;
+  const equalCents=equalAmount.trim()!==""?parseAmount(equalAmount):participants.length?Math.round(total*100/participants.length)/100:undefined;
+  const parsedPool=poolSchema.safeParse({id:"preview",name,...divisionFields(contributionMode,participants.reduce((s,p)=>s+p.shares,0),participants),equalContributionCents:contributionMode==="equal_split"&&equalCents!==undefined?Math.round(equalCents*100):undefined,note:"",createdAt:new Date().toISOString()});
+  const invalidEqual=contributionMode==="equal_split"&&equalAmount.trim()!==""&&equalCents===undefined;
   const customTotal=participants.reduce((s,p)=>s+(p.contributionWeight??0),0);
-  const customInvalid=contributionMode==="custom_split"&&(customTotal!==Math.round(total*100)||customTotal<=0||participants.some(p=>parseAmount(contributions[p.id])===undefined));
+  const customInvalid=contributionMode==="custom_split"&&(participants.length>0&&customTotal<=0||participants.some(p=>parseAmount(contributions[p.id])===undefined));
   const maxPage=Math.max(1,Math.ceil(rows.length/12)), current=Math.min(page,maxPage);
   const updateDraft=(id:string,patch:Partial<ExcelDraft>)=>setRows(old=>old.map(r=>r.id===id&&r.draft?{...r,draft:{...r.draft,...patch}}:r));
   const updatePerson=(id:string,patch:Partial<Participant>)=>setPeople(old=>old.map(p=>p.id===id?{...p,...patch}:p));
@@ -124,7 +127,7 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
         void run(async()=>{const seen=new Set(allowReimport?[]:games.flatMap(g=>g.sourceFingerprint?[g.sourceFingerprint]:[]));const unique:File[]=[];fileMap.current.clear();let duplicates=0;
           for(const file of files){if(file.size>10*1024*1024){unique.push(file);continue;}const fp=await fileFingerprint(file);if(seen.has(fp)){duplicates++;continue;}seen.add(fp);fileMap.current.set(fp,file);unique.push(file);}
           setFileDuplicates(duplicates);
-          const batch=unique.length?await readExcel(unique):{rows:[],participants:[],name:""};setRows(batch.rows);setExcluded([]);setPage(1);setEditing(null);setName(batch.name);setPeople([]);setDetectedNames(uniqueParticipantNames(batch.participants));setContributionMode("equal_split");setContributions({});setCost("");setCostType("unit");setPurchaseDate("");setManualDate("");
+          const batch=unique.length?await readExcel(unique):{rows:[],participants:[],name:""};setRows(batch.rows);setExcluded([]);setPage(1);setEditing(null);setName(batch.name);setPeople([]);setDetectedNames(uniqueParticipantNames(batch.participants));setContributionMode("equal_split");setContributions({});setEqualAmount("");setCost("");setCostType("unit");setPurchaseDate("");setManualDate("");
           const modesFound=[...new Set(batch.rows.flatMap(r=>(r.draft?.mode??r.suggestedMode)?[r.draft?.mode??r.suggestedMode!]:[]))], contests=[...new Set(batch.rows.flatMap(r=>(r.draft?.contest??r.suggestedContest)?[r.draft?.contest??r.suggestedContest!]:[]))];
           setMode(modesFound.length===1?(contests.length===1&&modesFound[0]==="megasena"?displayMode(modesFound[0],contests[0]):modesFound[0]):"");setContest(contests.length===1?contests[0]:0);
           setPool(initialPoolId??(createPool?NEW_POOL:""));
@@ -160,6 +163,7 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
           <small>{t("participantsHint")}</small>
           <label>{t("contributionMode")}<Select value={contributionMode} onChange={e=>setContributionMode(e.target.value as typeof contributionMode)}><option value="equal_split">{t("equalCosts")}</option><option value="shares">{t("byShares")}</option><option value="custom_split">{t("customCosts")}</option></Select></label>
           <small>{t(contributionMode==="shares"?"proportionalCosts":contributionMode==="equal_split"?"equalSplitHint":"customSplitHint")}</small>
+          {contributionMode==="equal_split"&&<label>{t("equalAmount")}<input inputMode="decimal" value={equalAmount} placeholder={equalCents===undefined?"":money(equalCents)} onChange={e=>setEqualAmount(e.target.value)}/><small>{t("equalAmountHint")}</small></label>}
           {people.map((p,i)=><div className="participant-editor" key={p.id}>
             <div className="participant-fields"><label>{t("participant")} {i+1}<input maxLength={100} value={p.name} onChange={e=>updatePerson(p.id,{name:e.target.value})}/></label>
               {contributionMode==="shares"&&<label>{t("shares")}<input type="number" min="1" step="1" value={p.shares||""} onChange={e=>updatePerson(p.id,{shares:Number(e.target.value)})}/></label>}
@@ -167,7 +171,7 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
           </div>)}
           <button type="button" className="secondary" disabled={people.length>=500} onClick={()=>setPeople(old=>[...old,newPerson()])}>{t("addParticipant")}</button>
           <small>{contributionMode==="shares"?t("shareSummary",{count:participants.reduce((s,p)=>s+p.shares,0)}):t("memberCount",{count:participants.length})}</small>
-          {contributionMode==="custom_split"&&<small className={customInvalid?"error":""}>{t("contributionTotal",{entered:money(customTotal/100),total:money(total)})}</small>}
+          {(contributionMode==="custom_split"||contributionMode==="equal_split")&&<small className={customInvalid||invalidEqual?"error":""}>{t("contributionTotal",{entered:money(contributionMode==="custom_split"?customTotal/100:(equalCents??0)*participants.length),total:money(total)})}</small>}
         </section>}
         <p>{t("summary",{selected:selected.length,invalid:invalid.length})} · {money(total)}</p>
         {invalid.length>0&&<p className="notice">{t("reviewHint")}</p>}
@@ -189,7 +193,7 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
           </>}
         </article>)}
         <Pagination page={current} total={rows.length} size={12} onChange={setPage}/>
-        <ActionButton className="primary wide" busy={saveBusy} disabled={busy||!!detectedNames.length||contestConflict||!selected.length||!!invalid.length||totalError||(pool===NEW_POOL&&(!parsedPool.success||customInvalid))} onClick={async()=>{
+        <ActionButton className="primary wide" busy={saveBusy} disabled={busy||!!detectedNames.length||contestConflict||!selected.length||!!invalid.length||totalError||(pool===NEW_POOL&&(!parsedPool.success||customInvalid||invalidEqual))} onClick={async()=>{
           if(saveBusy)return;setSaveBusy(true);setError(null);try{
           const fresh=pool===NEW_POOL&&parsedPool.success?{...parsedPool.data,id:newPoolId.current}:undefined;
           const poolId=fresh?.id||(pool&&pool!==NEW_POOL?pool:undefined);

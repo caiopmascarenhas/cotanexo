@@ -90,6 +90,8 @@ describe("persistência de bolões", () => {
     let snapshot=await savedSnapshot();
     expect(snapshot.games[0].poolAllocation).toBeUndefined();
     expect(summarizePool(snapshot.pools[0],snapshot.games,{}).contribution.byParticipant).toEqual({p:300,[added.id]:300});
+    expect(summarizePool(snapshot.pools[0],snapshot.games,{}).agreedByParticipant).toEqual({p:600,[added.id]:600});
+    expect(snapshot.pools[0].equalContributionCents).toBe(600);
     store.dispatch(savePool({...next,participants:[added]}));
     snapshot=await savedSnapshot();
     expect(summarizePool(snapshot.pools[0],snapshot.games,{}).contribution.byParticipant).toEqual({[added.id]:600});

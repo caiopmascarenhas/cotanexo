@@ -48,12 +48,14 @@
   "contributionMode": "Forma de divisão",
   "byShares": "Proporcional às cotas",
   "customCosts": "Valores personalizados",
-  "participantCost": "Valor contribuído",
-  "contributionTotal": "Contribuições: {{entered}} de {{total}}. Os valores devem somar o custo dos jogos.",
+  "participantCost": "Contribuição individual (R$)",
+  "contributionTotal": "Contribuições previstas: {{entered}} · custo dos jogos: {{total}}. A diferença ficará visível no bolão.",
   "fileDuplicates": "{{count}} arquivo(s) já registrado(s) foram ignorados.",
   "allowReimport": "Permitir reimportar arquivos já registrados",
   "contestMismatch": "Esse concurso não pertence à modalidade selecionada. Selecione a Mega-Sena ou a Mega da Virada correspondente.",
-  "equalSplitHint": "Todos os participantes cadastrados dividem igualmente o custo e o prêmio. Não é necessário informar cotas.",
-  "customSplitHint": "Informe o valor contribuído por cada pessoa; o prêmio segue a mesma proporção. A soma deve corresponder ao total dos jogos.",
-  "memberCount": "{{count}} participante(s)"
+  "equalSplitHint": "Todos contribuem com o mesmo valor fixo. O prêmio é dividido em partes iguais.",
+  "customSplitHint": "Informe a contribuição individual de cada pessoa. Os valores ficam fixos; o prêmio segue a proporção combinada.",
+  "memberCount": "{{count}} participante(s)",
+  "equalAmount": "Valor combinado por participante (R$)",
+  "equalAmountHint": "Se não informar, sugerimos o custo por pessoa. O valor será fixado ao salvar o bolão."
 }

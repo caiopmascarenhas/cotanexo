@@ -48,12 +48,14 @@
   "contributionMode": "Forma de reparto",
   "byShares": "Proporcional a las cuotas",
   "customCosts": "Importes personalizados",
-  "participantCost": "Importe aportado",
-  "contributionTotal": "Aportaciones: {{entered}} de {{total}}. Los importes deben sumar el coste de los juegos.",
+  "participantCost": "Contribución individual (R$)",
+  "contributionTotal": "Contribuciones previstas: {{entered}} · coste de los juegos: {{total}}. La diferencia estará visible en el grupo.",
   "fileDuplicates": "Se omitieron {{count}} archivo(s) ya registrados.",
   "allowReimport": "Permitir reimportar archivos ya registrados",
   "contestMismatch": "Este sorteo no pertenece a la modalidad seleccionada. Elige la Mega-Sena o Mega da Virada correspondiente.",
-  "equalSplitHint": "Los participantes registrados reparten el coste y el premio por igual. No hacen falta cuotas.",
-  "customSplitHint": "Indica la aportación de cada persona; el premio sigue la misma proporción. La suma debe coincidir con el total de los juegos.",
-  "memberCount": "{{count}} participante(s)"
+  "equalSplitHint": "Todos contribuyen con el mismo importe fijo. El premio se divide en partes iguales.",
+  "customSplitHint": "Introduce la contribución individual de cada persona. Los importes quedan fijos; el premio sigue la proporción acordada.",
+  "memberCount": "{{count}} participante(s)",
+  "equalAmount": "Importe acordado por participante (R$)",
+  "equalAmountHint": "Si no lo introduces, sugerimos el coste por persona. El importe se fija al guardar el grupo."
 }

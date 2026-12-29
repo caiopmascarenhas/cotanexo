@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { allocateCents, divisionFields, divisionPercent, isManualParticipant,newManualParticipant,poolSchema, summarizePool, type Pool } from "./pools";
+import { allocateCents, divisionFields, divisionPercent, isManualParticipant,newManualParticipant,poolSchema, preserveEqualContribution,summarizePool, type Pool } from "./pools";
 import type { Game, Draw } from "./lotteries";
 const a = { id: "a", name: "A", shares: 2, contributionPaid: false };
 const b = { id: "b", name: "B", shares: 1, contributionPaid: false };
@@ -151,5 +151,44 @@ describe("participantes sem conta",()=>{
   expect(s.contribution.byParticipant[manual.id]).toBe(600);
   expect(s.payout.byParticipant[manual.id]).toBe(5000);
   expect(s.historicalParticipants.find(p=>p.id===manual.id)?.contributionPaid).toBe(true);
+ });
+});
+
+describe("orçamento combinado separado do custo dos jogos",()=>{
+ const roster=Array.from({length:6},(_,i)=>({id:"person-"+i,name:"Pessoa "+i,shares:1,contributionPaid:i<6}));
+ const original={...pool,...divisionFields("equal_split",0,roster)};
+ const ticket={...game,cost:720};
+ it("mantém R$120 para sete pessoas sem inventar R$120 em jogos",()=>{
+  const seventh={id:"new",name:"Novo",shares:1,contributionPaid:false};
+  const next=preserveEqualContribution(original,{...original,...divisionFields("equal_split",0,[...roster,seventh])},[ticket]);
+  const s=summarizePool(next,[ticket],{});
+  expect(next.equalContributionCents).toBe(12000);
+  expect(Object.values(s.agreedByParticipant)).toEqual(Array(7).fill(12000));
+  expect(s.agreedTotal).toBe(84000);
+  expect(s.totalCost).toBe(72000);
+  expect(s.fundingBalance).toBe(12000);
+  expect(next.participants[0].contributionPaid).toBe(true);
+  const removed=preserveEqualContribution(next,{...next,...divisionFields("equal_split",0,roster)},[ticket]);
+  expect(summarizePool(removed,[ticket],{}).agreedTotal).toBe(72000);
+ });
+ it("permite definir valores igualitários antes dos jogos e não muda quando custos são editados",()=>{
+  const fixed={...original,equalContributionCents:12000};
+  expect(summarizePool(fixed,[],{}).agreedTotal).toBe(72000);
+  expect(summarizePool(fixed,[{...ticket,cost:600}],{}).agreedTotal).toBe(72000);
+ });
+ it("preserva valores personalizados fixos mesmo quando a soma não corresponde ao custo",()=>{
+  const fixed={...pool,...divisionFields("custom_split",0,[{...a,contributionWeight:12000},{...b,contributionWeight:5000}])};
+  const s=summarizePool(fixed,[{...game,cost:100}],{"megasena:1":draw});
+  expect(s.agreedByParticipant).toEqual({a:12000,b:5000});
+  expect(s.agreedTotal).toBe(17000);
+  expect(s.fundingBalance).toBe(7000);
+  expect(s.payout.byParticipant).toEqual({a:7059,b:2941});
+ });
+ it("mantém preço e prêmio por cota, sem reaproveitar valor igualitário",()=>{
+  const shares=preserveEqualContribution({...original,equalContributionCents:12000},{...pool,contributionMode:"shares",equalContributionCents:12000},[ticket]);
+  expect(shares.equalContributionCents).toBeUndefined();
+  const s=summarizePool(shares,[ticket],{});
+  expect(s.agreedByParticipant).toEqual({a:36000,b:18000});
+  expect(s.contribution.unassigned).toBe(18000);
  });
 });

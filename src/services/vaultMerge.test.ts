@@ -28,6 +28,13 @@ describe("multi-session vault reconciliation",()=>{
   const result=mergeVault(snap([],[p]),snap([],[{...p,note:"new note"}]),snap([],[pool([member("b")])]));
   expect(result.snapshot.pools[0].participants).toEqual([member("b")]);expect(result.snapshot.pools[0].note).toBe("new note");expect(result.conflicts).toBe(0);
  });
+ it("preserves the fixed per-person contribution when another session changes the roster",()=>{
+  const original=pool([member("a")],{contributionMode:"equal_split",totalShares:1,equalContributionCents:12000});
+  const result=mergeVault(snap([],[original]),snap([],[{...original,note:"local note"}]),snap([],[{...original,totalShares:2,participants:[member("a"),member("b")]}]));
+  expect(result.conflicts).toBe(0);
+  expect(result.snapshot.pools[0].equalContributionCents).toBe(12000);
+  expect(result.snapshot.pools[0].participants).toHaveLength(2);
+ });
  it("preserves remote membership deletion rather than re-adding a locally edited member",()=>{
   const p=pool([member("a"),member("b")]);
   const result=mergeVault(snap([],[p]),snap([],[pool([{...member("a"),contributionPaid:true},member("b")])]),snap([],[pool([member("b")])]));

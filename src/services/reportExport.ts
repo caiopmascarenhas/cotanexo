@@ -13,14 +13,14 @@ export function gameReport(games: Game[], draws: Record<string,Draw>, pools: Poo
   })]};
 }
 export function poolReports(pools: Pool[], games: Game[], draws: Record<string,Draw>): Report[] {
-  const summary: Report={name:t("pools"),rows:[[t("pool"),t("division"),t("totalShares"),t("assigned"),t("games"),t("cost"),t("shareValue"),t("knownPrize"),t("open"),t("state")]]};
-  const members: Report={name:t("members"),rows:[[t("pool"),t("member"),t("shares"),t("contribution"),t("payment"),t("knownPrize")]]};
+  const summary: Report={name:t("pools"),rows:[[t("pool"),t("division"),t("totalShares"),t("assigned"),t("games"),t("cost"),t("planned"),t("balance"),t("shareValue"),t("knownPrize"),t("open"),t("state")]]};
+  const members: Report={name:t("members"),rows:[[t("pool"),t("member"),t("shares"),t("contribution"),t("allocatedCost"),t("payment"),t("knownPrize")]]};
   for(const p of pools){
     const s=summarizePool(p,games,draws);
     const byShares=usesShares(p.contributionMode);
-    summary.rows.push([p.name,i18n.t(divisionLabel(p.contributionMode)),byShares?p.totalShares:"—",byShares?s.assigned:"—",s.linked.length,s.totalCost/100,byShares?s.totalCost/100/p.totalShares:"—",s.knownPrize/100,s.open,s.completed?t("checked"):t("partial")]);
-    for(const m of s.historicalParticipants) members.rows.push([p.name,m.name,byShares?m.shares:"—",(s.contribution.byParticipant[m.id]??0)/100,m.contributionPaid?t("received"):t("unpaid"),(s.payout.byParticipant[m.id]??0)/100]);
-    if(s.unassignedShares||s.contribution.unassigned||s.payout.unassigned) members.rows.push([p.name,t("unassigned"),byShares?s.unassignedShares:"—",s.contribution.unassigned/100,t("unassigned"),s.payout.unassigned/100]);
+    summary.rows.push([p.name,i18n.t(divisionLabel(p.contributionMode)),byShares?p.totalShares:"—",byShares?s.assigned:"—",s.linked.length,s.totalCost/100,s.agreedTotal/100,s.fundingBalance/100,byShares?s.totalCost/100/p.totalShares:"—",s.knownPrize/100,s.open,s.completed?t("checked"):t("partial")]);
+    for(const m of s.historicalParticipants) members.rows.push([p.name,m.name,byShares?m.shares:"—",(s.agreedByParticipant[m.id]??0)/100,(s.contribution.byParticipant[m.id]??0)/100,m.contributionPaid?t("received"):t("unpaid"),(s.payout.byParticipant[m.id]??0)/100]);
+    if(s.unassignedShares||s.contribution.unassigned||s.payout.unassigned) members.rows.push([p.name,t("unassigned"),byShares?s.unassignedShares:"—",0,s.contribution.unassigned/100,t("unassigned"),s.payout.unassigned/100]);
   }
   const ledger:Report={name:t("ledger"),rows:[[t("pool"),t("member"),t("contest"),t("date"),t("kind"),t("value"),t("note")],...pools.flatMap(p=>(p.transactions??[]).map(e=>[p.name,e.participantName,e.contestKey??"",e.date,t(e.kind==="payout"?"payout":"contribution"),e.amountCents/100,e.note]))]};
   return [summary,members,ledger,gameReport(games.filter(g=>pools.some(p=>p.id===g.poolId)),draws,pools)];

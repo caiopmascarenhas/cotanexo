@@ -12,7 +12,7 @@ import {
   type Draw,
 } from "../domain/lotteries";
 import { lotteryApi } from "../services/lotteryApi";
-import { poolSchema, allocationShape, reconcilePoolAllocation, type Pool } from "../domain/pools";
+import { poolSchema, allocationShape, reconcilePoolAllocation, preserveEqualContribution, type Pool } from "../domain/pools";
 import {usesShares} from "../domain/poolDivision";
 const poolAdapter = createEntityAdapter<Pool>({
   sortComparer: (a, b) => b.createdAt.localeCompare(a.createdAt),
@@ -56,8 +56,9 @@ export const vault = createSlice({
     deleteGame: adapter.removeOne,
     deleteGames: adapter.removeMany,
     savePool: (s, a: PayloadAction<Pool>) => {
-      const next=usesShares(a.payload.contributionMode)?a.payload:{...a.payload,totalShares:Math.max(1,a.payload.participants.length)};
-      const old=s.pools.entities[next.id];
+      const old=s.pools.entities[a.payload.id];
+      const normalized=usesShares(a.payload.contributionMode)?a.payload:{...a.payload,totalShares:Math.max(1,a.payload.participants.length)};
+      const next=preserveEqualContribution(old,normalized,Object.values(s.entities));
       if(old&&allocationShape(old)!==allocationShape(next)){
         for(const g of Object.values(s.entities))if(g.poolId===old.id){
           const reconciled=reconcilePoolAllocation(g,old,s.draws);

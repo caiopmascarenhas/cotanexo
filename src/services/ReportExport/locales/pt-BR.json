@@ -27,7 +27,7 @@
   "members": "Participantes",
   "member": "Participante",
   "shares": "Cotas",
-  "contribution": "Contribuição (R$)",
+  "contribution": "Contribuição combinada (R$)",
   "payment": "Pagamento",
   "checked": "Conferido",
   "partial": "Parcial",
@@ -40,5 +40,8 @@
   "kind": "Tipo",
   "ledger": "Movimentações",
   "payout": "Prêmio repassado",
-  "division": "Forma de divisão"
+  "division": "Forma de divisão",
+  "planned": "Contribuições previstas (R$)",
+  "balance": "Diferença prevista (R$)",
+  "allocatedCost": "Custo rateado (R$)"
 }

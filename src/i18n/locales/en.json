@@ -481,5 +481,13 @@
   "Compartilhar com amigos": "Share with friends",
   "Compartilhar dá acesso aos jogos, mas não inclui a pessoa no rateio do bolão.": "Sharing grants access to the games, but does not add the person to the pool's allocation.",
   "Nome ou apelido": "Name or nickname",
-  "Adicionar participante manualmente": "Add participant manually"
+  "Adicionar participante manualmente": "Add participant manually",
+  "Contribuição combinada": "Agreed contribution",
+  "Total de contribuições previstas": "Total planned contributions",
+  "Excedente previsto": "Expected surplus",
+  "Valor que falta cobrir": "Amount still to cover",
+  "Orçamento equilibrado": "Balanced budget",
+  "Contribuições combinadas não alteram o custo dos jogos nem representam dinheiro já recebido.": "Agreed contributions do not change the cost of games or represent money already received.",
+  "Custo rateado": "Allocated cost",
+  "Custo ou prêmio não atribuído": "Unassigned cost or prize"
 }
