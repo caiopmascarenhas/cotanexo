@@ -398,5 +398,9 @@
   "Pagamento pendente": "Pago pendiente",
   "Convite aguardando aceite": "Invitación pendiente de aceptación",
   "Convite aceito": "Invitación aceptada",
-  "Convite recusado": "Invitación rechazada"
+  "Convite recusado": "Invitación rechazada",
+  "Jogos a conferir": "Juegos por revisar",
+  "Nenhuma pendência encontrada.": "No se encontraron pendientes.",
+  "Não foi possível atualizar os resultados. Exibindo os registros disponíveis.": "No se pudieron actualizar los resultados. Se muestran los registros disponibles.",
+  "Conferência concluída. Verifique os itens abaixo.": "Revisión completada. Consulta los elementos a continuación."
 }

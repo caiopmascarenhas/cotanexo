@@ -24,3 +24,9 @@ export function claimDeadline(drawDate?:string):string|undefined{
   const end=new Date(date+"T00:00:00Z");end.setUTCDate(end.getUTCDate()+90);
   return end.toISOString().slice(0,10);
 }
+
+// An item can still need manual confirmation even if there is no API request
+// to make (a future draw, an incomplete prize or a manual-review modality).
+export function needsGameReview(a:ReturnType<typeof assess>){
+  return a.status==="pending"||a.status==="review"||(a.status==="won"&&a.prize===null);
+}

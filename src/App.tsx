@@ -66,7 +66,7 @@ import CloudSettings from "./components/CloudSettings";
 import ArchiveSettings from "./components/ArchiveSettings";
 import InstallSettings from "./components/InstallSettings";
 import {syncResults} from "./app/syncResults";
-import {claimDeadline} from "./domain/synchronization";
+import {claimDeadline,needsGameReview} from "./domain/synchronization";
 import {getArchivedFile,downloadBlob} from "./services/localVault";
 import "./components/smart.css";
 import CleanupSettings from "./components/Cleanup/CleanupSettings";
@@ -199,12 +199,12 @@ export default function App({loading=false}:{loading?:boolean}) {
     try{const f=await getArchivedFile(g.sourceFingerprint!);if(!f)throw Error();downloadBlob(f.blob,f.name);}
     catch{setMessage([{key:"Arquivo original indisponível neste dispositivo."}]);}finally{setDownloading(null);}
   }
-  async function syncAll(manual=true) {
-    if(!navigator.onLine)return;
-    if(manual){setSync(true);setMessage([]);}
+  async function syncAll(manual=true,reportGlobal=true) {
+    if(!navigator.onLine){if(manual&&reportGlobal)setMessage([{key:"Sincronização indisponível. Tente novamente."}]);return null;}
+    if(manual){setSync(true);if(reportGlobal)setMessage([]);}
     try{
       const {updated,errors,newWinners}=await syncResults({manual});
-      if(manual||newWinners)setMessage([
+      if((manual&&reportGlobal)||(!manual&&newWinners))setMessage([
         {key:"{{count}} concurso(s) atualizado(s).",count:updated},
         ...(errors?[{key:"{{count}} não puderam ser consultados.",count:errors}]:[]),
         ...(newWinners?[{key:"{{count}} novo(s) jogo(s) premiado(s).",count:newWinners}]:[])
@@ -214,7 +214,8 @@ export default function App({loading=false}:{loading?:boolean}) {
         if(navigator.serviceWorker)void navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,{body})).catch(()=>{});
         else try{new Notification(title,{body});}catch{}
       }
-    }catch{if(manual)setMessage([{key:"Sincronização indisponível. Tente novamente."}]);}finally{if(manual)setSync(false);}
+      return {updated,errors,newWinners};
+    }catch{if(manual&&reportGlobal)setMessage([{key:"Sincronização indisponível. Tente novamente."}]);return null;}finally{if(manual)setSync(false);}
   }
   useEffect(()=>{
     const check=()=>{if(!loading&&document.visibilityState==="visible"&&games.length)void syncAll(false);};
@@ -260,7 +261,7 @@ export default function App({loading=false}:{loading?:boolean}) {
   const filtered = records.filter(
     ({ g, a }) =>
       (page !== "prizes" || a.status === "won") &&
-      (filter === "all" || a.status === filter) &&
+      (filter === "all" || (filter==="needs-review"?needsGameReview(a):a.status === filter)) &&
       (modeFilter === "all" || displayMode(g.mode,g.contest) === modeFilter) &&
       (!search ||
         [modes[displayMode(g.mode,g.contest)].name, String(g.contest), g.note, g.numbers.join(" ")]
@@ -443,7 +444,7 @@ export default function App({loading=false}:{loading?:boolean}) {
               </button>
             </div>
           )}
-          {page === "home" && <><Home loading={loading} hasGames={loading||!!games.length} recentGames={loading?Array.from({length:2},(_,i)=><GameCardSkeleton key={i}/>):records.slice(0,4).map(renderGame)} stats={stats} onCreate={()=>setForm(true)} onResults={()=>go("results")} onGames={()=>go("games")}/><Insights onPrizes={()=>go("prizes")} onPools={()=>go("pools")} onCheck={()=>void syncAll()} syncing={sync||loading}/></> }
+          {page === "home" && <><Home loading={loading} hasGames={loading||!!games.length} recentGames={loading?Array.from({length:2},(_,i)=><GameCardSkeleton key={i}/>):records.slice(0,4).map(renderGame)} stats={stats} onCreate={()=>setForm(true)} onResults={()=>go("results")} onGames={()=>go("games")}/><Insights onGames={()=>{go("games");setFilter("needs-review");}} onPrizes={()=>go("prizes")} onPools={()=>go("pools")} onCheck={()=>syncAll(true,false)} syncing={sync||loading}/></> }
           {(page === "games" || page === "prizes") && (
             <>
               <div className="page-head">
@@ -509,6 +510,7 @@ export default function App({loading=false}:{loading?:boolean}) {
                     }}
                   >
                     <option value="all">{t("Todos os status")}</option>
+                    <option value="needs-review">{t("A conferir")}</option>
                     {Object.entries(statusLabels).map(([k, l]) => (
                       <option key={k} value={k}>
                         {t(l)}

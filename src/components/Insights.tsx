@@ -1,34 +1,75 @@
+import {useState} from "react";
 import {ActionButton} from "./Feedback/Feedback";
+import {Skeleton} from "./Skeleton/Skeleton";
+import {Modal} from "./Shared";
 import {useTranslation} from "react-i18next";
-import {Bell,Wallet,Trophy,Clock} from "lucide-react";
+import {Bell,Wallet,Trophy,Clock,TicketCheck,CheckCircle2,RefreshCw,ChevronRight} from "lucide-react";
 import {useAppSelector} from "../app/hooks";
 import {gameSelectors,poolSelectors} from "../features/vault";
 import {assess,key,money} from "../domain/lotteries";
 import {summarizePool} from "../domain/pools";
-import {claimDeadline} from "../domain/synchronization";
+import {claimDeadline,needsGameReview} from "../domain/synchronization";
 import {formatDate} from "../domain/contests";
 import {todayInBrazil} from "../domain/megaVirada";
-export default function Insights({onPrizes,onPools,onCheck,syncing}:{onPrizes:()=>void;onPools:()=>void;onCheck:()=>void;syncing:boolean}){
+
+type CheckResult={updated:number;errors:number;newWinners:number};
+type PendingCounts={games:number;prizes:number;contributions:number};
+type PendingProps={counts:PendingCounts;checking:boolean;result:CheckResult|null|undefined;onGames:()=>void;onPrizes:()=>void;onPools:()=>void};
+
+export function PendingOverview({counts,checking,result,onGames,onPrizes,onPools}:PendingProps){
+ const {t}=useTranslation();
+ const rows=[
+  {label:"Jogos a conferir",count:counts.games,action:onGames,icon:TicketCheck},
+  {label:"Prêmios sem resgate registrado",count:counts.prizes,action:onPrizes,icon:Trophy},
+  {label:"Contribuições pendentes",count:counts.contributions,action:onPools,icon:Wallet},
+ ];
+ const total=counts.games+counts.prizes+counts.contributions;
+ return <div className="pending-overview" aria-busy={checking}>
+  <div className="pending-feedback" role="status" aria-live="polite">
+   {checking?<Skeleton width="80%" height={22}/>:result===null?<p className="notice warning">{t("Não foi possível atualizar os resultados. Exibindo os registros disponíveis.")}</p>:result?.errors?<p className="notice warning">{t("{{count}} não puderam ser consultados.",{count:result.errors})}</p>:total===0?<p className="notice pending-success"><CheckCircle2 size={19}/>{t("Nenhuma pendência encontrada.")}</p>:<p className="notice">{t("Conferência concluída. Verifique os itens abaixo.")}</p>}
+  </div>
+  {rows.map(row=><button type="button" key={row.label} className="panel pending-row" disabled={checking||row.count===0} onClick={row.action}>
+   <span className="pending-row-icon">{checking?<Skeleton width={24} height={24}/>:<row.icon size={22}/>}</span>
+   <span className="pending-row-info">{checking?<><Skeleton width={40} height={23}/><Skeleton width="80%" height={14}/></>:<><b>{row.count}</b><small>{t(row.label)}</small></>}</span>
+   {checking?<Skeleton width={18} height={18}/>:row.count>0?<ChevronRight size={18}/>:<span className="pending-row-empty" aria-hidden="true"/>}
+  </button>)}
+ </div>;
+}
+export default function Insights({onGames,onPrizes,onPools,onCheck,syncing}:{onGames:()=>void;onPrizes:()=>void;onPools:()=>void;onCheck:()=>Promise<CheckResult|null>;syncing:boolean}){
   const {t}=useTranslation();
+  const [open,setOpen]=useState(false),[checking,setChecking]=useState(false),[result,setResult]=useState<CheckResult|null|undefined>();
   const v=useAppSelector(s=>s.vault);
   const games=gameSelectors.selectAll(v),pools=poolSelectors.selectAll(v.pools);
   const winners=games.filter(g=>assess(g,v.draws[key(g.mode,g.contest)]).status==="won"&&!g.claimedAt);
   const owed=pools.reduce((n,p)=>{const summary=summarizePool(p,games,v.draws);return n+summary.historicalParticipants.filter(m=>!m.contributionPaid&&(summary.contribution.byParticipant[m.id]??0)>(p.transactions??[]).filter(e=>e.participantId===m.id&&e.kind==="contribution").reduce((sum,e)=>sum+e.amountCents,0)).length;},0);
+  const counts={games:games.filter(g=>needsGameReview(assess(g,v.draws[key(g.mode,g.contest)]))).length,prizes:winners.length,contributions:owed};
   const deadlines=winners.flatMap(g=>{const d=claimDeadline(v.draws[key(g.mode,g.contest)]?.date);return d?[d]:[];}).sort();
   const spent=games.reduce((sum,g)=>sum+g.cost,0),known=games.reduce((sum,g)=>sum+(assess(g,v.draws[key(g.mode,g.contest)]).prize??0),0);
   const max=Math.max(spent,known,1);
+  async function check(){
+   if(checking)return;
+   setOpen(true);setChecking(true);setResult(undefined);
+   try{setResult(await onCheck());}catch{setResult(null);}finally{setChecking(false);}
+  }
+  const navigate=(action:()=>void)=>{setOpen(false);action();};
   return <section className="section smart-insights">
-    <div className="spread"><h2><Bell size={19}/> {t("Central de acompanhamento")}</h2><ActionButton className="secondary" onClick={onCheck} busy={syncing}>{t("Conferir pendências")}</ActionButton></div>
-    <div className={syncing?"skeleton-mask":""} aria-busy={syncing} inert={syncing}><div className="insight-grid">
-      <button className="panel insight-action" onClick={onPrizes}><Trophy/><span><b>{winners.length}</b><small>{t("Prêmios sem resgate registrado")}</small></span></button>
-      <button className="panel insight-action" onClick={onPools}><Wallet/><span><b>{owed}</b><small>{t("Contribuições pendentes")}</small></span></button>
+    <div className="spread"><h2><Bell size={19}/> {t("Central de acompanhamento")}</h2><ActionButton className="secondary" onClick={()=>void check()} busy={syncing||checking}>{t("Conferir pendências")}</ActionButton></div>
+    <div className={"insight-content"+(syncing?" skeleton-mask":"")} aria-busy={syncing} inert={syncing}>
+      <div className="insight-grid">
+        <button className="panel insight-action" onClick={onPrizes}><Trophy/><span><b>{winners.length}</b><small>{t("Prêmios sem resgate registrado")}</small></span></button>
+        <button className="panel insight-action" onClick={onPools}><Wallet/><span><b>{owed}</b><small>{t("Contribuições pendentes")}</small></span></button>
+      </div>
+      {!!deadlines.length&&<p className="notice warning"><Clock size={17}/> {t(deadlines[0]<todayInBrazil()?"Prazo de resgate possivelmente vencido: {{date}}":"Próximo prazo estimado de resgate: {{date}}",{date:formatDate(deadlines[0])})} <a href="https://loterias.caixa.gov.br/Paginas/receba-seu-premio.aspx" target="_blank" rel="noreferrer">{t("Confirme na Caixa")}</a></p>}
+      <div className="panel spending-chart">
+        <h3>{t("Gastos e prêmios conhecidos")}</h3>
+        <div><span>{t("Valor registrado")} <b>{money(spent)}</b></span><div className="insight-track"><i style={{width:100*spent/max+"%"}}/></div></div>
+        <div><span>{t("Prêmios conhecidos")} <b>{money(known)}</b></span><div className="insight-track"><i className="earned" style={{width:100*known/max+"%"}}/></div></div>
+        <small>{t("Valores históricos, não são previsão de ganhos.")}</small>
+      </div>
     </div>
-    {!!deadlines.length&&<p className="notice warning"><Clock size={17}/> {t(deadlines[0]<todayInBrazil()?"Prazo de resgate possivelmente vencido: {{date}}":"Próximo prazo estimado de resgate: {{date}}",{date:formatDate(deadlines[0])})} <a href="https://loterias.caixa.gov.br/Paginas/receba-seu-premio.aspx" target="_blank" rel="noreferrer">{t("Confirme na Caixa")}</a></p>}
-    <div className="panel spending-chart">
-      <h3>{t("Gastos e prêmios conhecidos")}</h3>
-      <div><span>{t("Valor registrado")} <b>{money(spent)}</b></span><div className="insight-track"><i style={{width:100*spent/max+"%"}}/></div></div>
-      <div><span>{t("Prêmios conhecidos")} <b>{money(known)}</b></span><div className="insight-track"><i className="earned" style={{width:100*known/max+"%"}}/></div></div>
-      <small>{t("Valores históricos, não são previsão de ganhos.")}</small>
-    </div></div>
+    {open&&<Modal title={t("Conferir pendências")} close={()=>setOpen(false)}>
+      <PendingOverview counts={counts} checking={checking} result={result} onGames={()=>navigate(onGames)} onPrizes={()=>navigate(onPrizes)} onPools={()=>navigate(onPools)}/>
+      <div className="modal-actions pending-modal-actions"><ActionButton className="secondary" busy={checking} onClick={()=>void check()}><RefreshCw size={17}/>{t("Atualizar")}</ActionButton><button className="primary" onClick={()=>setOpen(false)}>{t("Fechar")}</button></div>
+    </Modal>}
   </section>;
 }

@@ -398,5 +398,9 @@
   "Pagamento pendente": "Payment pending",
   "Convite aguardando aceite": "Invitation awaiting acceptance",
   "Convite aceito": "Invitation accepted",
-  "Convite recusado": "Invitation declined"
+  "Convite recusado": "Invitation declined",
+  "Jogos a conferir": "Games to review",
+  "Nenhuma pendência encontrada.": "No outstanding items found.",
+  "Não foi possível atualizar os resultados. Exibindo os registros disponíveis.": "Results could not be refreshed. Showing available records.",
+  "Conferência concluída. Verifique os itens abaixo.": "Review complete. Check the items below."
 }
