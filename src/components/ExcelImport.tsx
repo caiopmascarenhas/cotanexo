@@ -8,7 +8,7 @@ import "../screens/Games/ImportExcel/ImportExcel.i18n";
 import { formatDate, toDateInput, contestMatchesMode } from "../domain/contests";
 import { viradaEdition, viradaEditions } from "../domain/megaVirada";
 import { Select, DateField } from "./Pickers";
-import { useAppDispatch, useAppSelector } from "../app/hooks";
+import { useAppDispatch, useAppSelector,useAppStore } from "../app/hooks";
 import { poolSelectors, importSnapshot, gameSelectors } from "../features/vault";
 import { modes, modeKeys, money, key, displayMode, type Mode } from "../domain/lotteries";
 import { divisionFields,newManualParticipant,poolSchema, type Participant } from "../domain/pools";
@@ -20,6 +20,9 @@ import { BallPlaceholders } from "./Skeleton/Skeleton";
 import ContestBrowser, { useLatestContest } from "./ContestBrowser";
 import { useGetDrawQuery } from "../services/lotteryApi";
 import "./reportResponsive.css";
+import DetectedParticipants from "./DetectedParticipants";
+import PoolForm from "./PoolForm";
+import {uniqueParticipantNames} from "../domain/participantDetection";
 
 const newPerson = newManualParticipant;
 const NEW_POOL = "__new__";
@@ -43,6 +46,8 @@ function ImportContest({mode,contest,setContest}: {mode:Mode;contest:number;setC
 export default function ExcelImport({ close, initialPoolId, createPool = false }: { close: () => void; initialPoolId?: string; createPool?: boolean }) {
   const {t}=useTranslation("screens.games.importExcel");
   const dispatch=useAppDispatch();
+  const store=useAppStore();
+  const {t:common}=useTranslation();
   const account=useAccount();
   const [saveBusy,setSaveBusy]=useState(false);
   const newPoolId=useRef(crypto.randomUUID());
@@ -65,6 +70,8 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
   const [costType,setCostType]=useState("unit");
   const [name,setName]=useState("");
   const [people,setPeople]=useState<Participant[]>([]);
+  const [detectedNames,setDetectedNames]=useState<string[]>([]);
+  const [reviewPool,setReviewPool]=useState<{id:string;names:string[]}|null>(null);
   
   const [contributionMode,setContributionMode]=useState<"equal_split"|"shares"|"custom_split">("equal_split");
   const [contributions,setContributions]=useState<Record<string,string>>({});
@@ -116,10 +123,10 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
         void run(async()=>{const seen=new Set(allowReimport?[]:games.flatMap(g=>g.sourceFingerprint?[g.sourceFingerprint]:[]));const unique:File[]=[];fileMap.current.clear();let duplicates=0;
           for(const file of files){if(file.size>10*1024*1024){unique.push(file);continue;}const fp=await fileFingerprint(file);if(seen.has(fp)){duplicates++;continue;}seen.add(fp);fileMap.current.set(fp,file);unique.push(file);}
           setFileDuplicates(duplicates);
-          const batch=unique.length?await readExcel(unique):{rows:[],participants:[],name:""};setRows(batch.rows);setExcluded([]);setPage(1);setEditing(null);setName(batch.name);setPeople(batch.participants.map(newPerson));setContributionMode("equal_split");setContributions({});setCost("");setCostType("unit");setPurchaseDate("");setManualDate("");
+          const batch=unique.length?await readExcel(unique):{rows:[],participants:[],name:""};setRows(batch.rows);setExcluded([]);setPage(1);setEditing(null);setName(batch.name);setPeople([]);setDetectedNames(uniqueParticipantNames(batch.participants));setContributionMode("equal_split");setContributions({});setCost("");setCostType("unit");setPurchaseDate("");setManualDate("");
           const modesFound=[...new Set(batch.rows.flatMap(r=>(r.draft?.mode??r.suggestedMode)?[r.draft?.mode??r.suggestedMode!]:[]))], contests=[...new Set(batch.rows.flatMap(r=>(r.draft?.contest??r.suggestedContest)?[r.draft?.contest??r.suggestedContest!]:[]))];
           setMode(modesFound.length===1?(contests.length===1&&modesFound[0]==="megasena"?displayMode(modesFound[0],contests[0]):modesFound[0]):"");setContest(contests.length===1?contests[0]:0);
-          setPool(initialPoolId??(createPool||batch.participants.length?NEW_POOL:""));
+          setPool(initialPoolId??(createPool?NEW_POOL:""));
           if(!batch.rows.length)setError({key:"noGames",ns:"screens.games.importExcel"});
         }).finally(()=>setImportVersion(v=>v+1));
       }}/></label>
@@ -142,6 +149,10 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
         <label>{t("pool")}<Select value={pool} disabled={busy} onChange={e=>setPool(e.target.value)}>
           <option value="">{t("individual")}</option><option value={NEW_POOL}>{t("newPool")}</option>{pools.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
         </Select></label>
+        {!!detectedNames.length&&<DetectedParticipants key={importVersion} names={detectedNames} disabled={busy||saveBusy} onIgnore={()=>setDetectedNames([])} onUse={names=>{
+          if(pool&&pool!==NEW_POOL){setReviewPool({id:pool,names});return;}
+          setPool(NEW_POOL);setPeople(old=>[...old,...uniqueParticipantNames(names,old.map(p=>p.name)).slice(0,500-old.length).map(newPerson)]);setDetectedNames([]);
+        }}/>}
         {pool===NEW_POOL&&<section className="game-card form">
           <h3>{t("newPool")}</h3>
           <label>{t("poolName")}<input maxLength={120} value={name} onChange={e=>setName(e.target.value)}/></label>
@@ -151,7 +162,7 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
           {people.map((p,i)=><div className="participant-editor" key={p.id}>
             <div className="participant-fields"><label>{t("participant")} {i+1}<input maxLength={100} value={p.name} onChange={e=>updatePerson(p.id,{name:e.target.value})}/></label>
               {contributionMode==="shares"&&<label>{t("shares")}<input type="number" min="1" step="1" value={p.shares||""} onChange={e=>updatePerson(p.id,{shares:Number(e.target.value)})}/></label>}
-            </div>{contributionMode==="custom_split"&&<label>{t("participantCost")}<input inputMode="decimal" value={contributions[p.id]??""} onChange={e=>setContributions(old=>({...old,[p.id]:e.target.value}))}/></label>}<button className="text-btn" type="button" onClick={()=>setPeople(old=>old.filter(x=>x.id!==p.id))}>{t("remove")}</button>
+            </div>{contributionMode==="custom_split"&&<label>{t("participantCost")}<input inputMode="decimal" value={contributions[p.id]??""} onChange={e=>setContributions(old=>({...old,[p.id]:e.target.value}))}/></label>}<PaymentSwitch checked={p.contributionPaid} label={common("Pagamento confirmado")} disabled={saveBusy} onChange={contributionPaid=>updatePerson(p.id,{contributionPaid})}/><button className="text-btn" type="button" onClick={()=>setPeople(old=>old.filter(x=>x.id!==p.id))}>{t("remove")}</button>
           </div>)}
           <button type="button" className="secondary" disabled={people.length>=500} onClick={()=>setPeople(old=>[...old,newPerson()])}>{t("addParticipant")}</button>
           <small>{contributionMode==="shares"?t("shareSummary",{count:participants.reduce((s,p)=>s+p.shares,0)}):t("memberCount",{count:participants.length})}</small>
@@ -177,15 +188,18 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
           </>}
         </article>)}
         <Pagination page={current} total={rows.length} size={12} onChange={setPage}/>
-        <ActionButton className="primary wide" busy={saveBusy} disabled={busy||contestConflict||!selected.length||!!invalid.length||totalError||(pool===NEW_POOL&&(!parsedPool.success||customInvalid))} onClick={async()=>{
+        <ActionButton className="primary wide" busy={saveBusy} disabled={busy||!!detectedNames.length||contestConflict||!selected.length||!!invalid.length||totalError||(pool===NEW_POOL&&(!parsedPool.success||customInvalid))} onClick={async()=>{
           if(saveBusy)return;setSaveBusy(true);setError(null);try{
           const fresh=pool===NEW_POOL&&parsedPool.success?{...parsedPool.data,id:newPoolId.current}:undefined;
           const poolId=fresh?.id||(pool&&pool!==NEW_POOL?pool:undefined);
+          if(account&&!await account.refresh())throw Error("sync");
+          if(poolId&&!fresh&&!store.getState().vault.pools.entities[poolId])throw Error("pool removed");
           dispatch(importSnapshot({version:1,pools:fresh?[fresh]:[],draws:[],games:selected.map(r=>({...r.game!,poolId}))}));
           for(const fp of new Set(selected.flatMap(r=>r.fingerprint?[r.fingerprint]:[]))){const file=fileMap.current.get(fp);if(file)await archiveFile(file,fp).catch(()=>{});}if(account&&!await account.flush())throw Error("sync");close();
           }catch{setError({key:"Não foi possível concluir. Confira os dados e tente novamente."});}finally{setSaveBusy(false);}
         }}>{t("save",{count:selected.length})}</ActionButton>
       </>}
     </div>
+    {reviewPool&&pools.some(p=>p.id===reviewPool.id)&&<PoolForm pool={pools.find(p=>p.id===reviewPool.id)} suggestedParticipants={reviewPool.names} close={()=>setReviewPool(null)} onSaved={id=>{setPool(id);setDetectedNames([]);}}/>}
   </Modal>;
 }

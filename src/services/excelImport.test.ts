@@ -31,6 +31,9 @@ describe("assisted spreadsheet import",()=>{
   it("reads participant-only sheets without inventing games",()=>{
     expect(parseExcelSheet("x.xlsx","Participantes",[["Nome"],["Jessica"],["Caio"]])).toEqual({rows:[],participants:["Jessica","Caio"]});
   });
+  it("recognizes cotistas with a name column and deduplicates accents",()=>{
+    expect(parseExcelSheet("x.xlsx","Cotistas",[["Nome completo","Cotas"],["João Silva",1],["Joao Silva",2],["Maria Souza",1],["Total",4]]).participants).toEqual(["João Silva","Maria Souza"]);
+  });
   it("keeps invalid game rows for correction instead of manufacturing numbers",()=>{
     const r=parseExcelSheet("x.xlsx","Jogos",[["Dezenas"],["x y z"]]).rows;
     expect(r).toHaveLength(1);

@@ -47,6 +47,7 @@ export function Pagination({
   return total > size ? (
     <div className="pagination">
       <button
+        type="button"
         className="secondary"
         disabled={page <= 1}
         onClick={() => onChange(page - 1)}
@@ -58,6 +59,7 @@ export function Pagination({
         {t("page",{page,pages})}
       </span>
       <button
+        type="button"
         className="secondary"
         disabled={page >= pages}
         onClick={() => onChange(page + 1)}

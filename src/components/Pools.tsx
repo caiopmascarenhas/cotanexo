@@ -39,6 +39,7 @@ import { lotteryApi } from "../services/lotteryApi";
 import { Balls, ModeTag, Modal, Pagination } from "./Shared";
 
 import PoolForm from "./PoolForm";
+import PoolGameCosts from "./PoolGameCosts";
 import PoolLinks from "./PoolLinks";
 import PoolLedger from "./PoolLedger";
 import {syncResults} from "../app/syncResults";
@@ -72,6 +73,7 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,o
   const [selected, setSelected] = useState<string | null>(null);
   const [edit, setEdit] = useState<Pool | true | null>(null);
   const [links, setLinks] = useState(false);
+  const [costsOpen,setCostsOpen]=useState(false);
   const [remove, setRemove] = useState<Pool | null>(null);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -453,6 +455,7 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,o
                 <p>{t("{{count}} comprovante(s) vinculado(s)",{count:stats.linked.length})}</p>
               </div>
               <div className="pool-actions">
+                <button className="secondary" disabled={!stats.linked.length} onClick={()=>setCostsOpen(true)}><Pencil size={17}/>{t("Alterar valores")}</button>
                 <button className="secondary" onClick={() => setLinks(true)}>
                   <Link2 size={17} />{" "}{t("Vincular")}
                 </button>
@@ -589,6 +592,7 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,o
           </div>
         </Modal>
       )}
+      {costsOpen&&pool&&stats&&<PoolGameCosts poolId={pool.id} games={stats.linked} close={()=>setCostsOpen(false)}/>}
       {memberRemove&&pool&&<Modal title={t("Remover participante")} size="compact" close={()=>{if(!memberBusy)setMemberRemove(null);}}><p>{t("O participante perderá o acesso ao bolão. O histórico será preservado.")}</p>{memberError&&<p className="notice warning">{t("Não foi possível concluir. Confira os dados e tente novamente.")}</p>}<div className="modal-actions"><button className="secondary" disabled={memberBusy} onClick={()=>setMemberRemove(null)}>{t("Cancelar")}</button><ActionButton className="danger" busy={memberBusy} onClick={()=>void changeMembers(memberRemove)}>{t("Remover participante")}</ActionButton></div></Modal>}
     </>
   );

@@ -15,13 +15,16 @@ import {EMPTY_SNAPSHOT,mergeVault} from "../services/vaultMerge";
 import { savePool } from "../features/vault";
 import {usesShares,isCustom,type DivisionMode} from "../domain/poolDivision";
 import "./poolDivision.css";
+import {uniqueParticipantNames} from "../domain/participantDetection";
 
 export default function PoolForm({
   pool,
   close,
   onSaved,
+  suggestedParticipants=[],
 }: {
   pool?: Pool;
+  suggestedParticipants?: string[];
   close: () => void;
   onSaved: (id: string) => void;
 }) {
@@ -38,7 +41,7 @@ export default function PoolForm({
   const [agreement,setAgreement]=useState(pool?.agreement??"");
   const [note, setNote] = useState(pool?.note ?? "");
   const [participants, setParticipants] = useState<Participant[]>(
-    pool?.participants ?? [],
+    ()=>[...(pool?.participants??[]),...uniqueParticipantNames(suggestedParticipants,pool?.participants.map(p=>p.name)).slice(0,500-(pool?.participants.length??0)).map(newManualParticipant)],
   );
   const [error, setError] = useState<LocalizedMessage | null>(null);
   const [newManualId,setNewManualId]=useState<string>();

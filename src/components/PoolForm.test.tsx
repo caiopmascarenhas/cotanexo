@@ -28,6 +28,12 @@ describe("campos específicos da divisão do bolão",()=>{
   expect(markup).not.toContain("Total de cotas do comprovante");
   expect(markup).toContain("Pagamento confirmado");
  });
+ it("preenche somente nomes explicitamente selecionados, sem duplicar existentes",()=>{
+  const markup=renderToStaticMarkup(<Provider store={store}><PoolForm pool={{...base,contributionMode:"equal_split"}} suggestedParticipants={["AMIGO","Ana","ANA","João"]} close={()=>{}} onSaved={()=>{}}/></Provider>);
+  expect(markup.match(/value="Ana"/g)).toHaveLength(1);
+  expect(markup).toContain('value="João"');
+  expect(markup).not.toContain('value="AMIGO"');
+ });
  it.each(["equal_split","shares","custom_split"] as const)("permite editar um participante manual no modo %s",mode=>{
   const manual={...newManualParticipant("Pessoa sem conta"),contributionWeight:1000};
   const markup=html({...base,contributionMode:mode,participants:[manual]});

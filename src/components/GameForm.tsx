@@ -23,8 +23,12 @@ import GameEditor from "./GameEditor";
 import ExcelImport from "./ExcelImport";
 import { parseReceipt } from "../services/receipt";
 import { archiveFile,fileFingerprint } from "../services/localVault";
-import { useAppSelector } from "../app/hooks";
-import { gameSelectors } from "../features/vault";
+import { useAppSelector,useAppStore } from "../app/hooks";
+import { gameSelectors,poolSelectors } from "../features/vault";
+import {detectParticipantNames,uniqueParticipantNames} from "../domain/participantDetection";
+import DetectedParticipants from "./DetectedParticipants";
+import PoolForm from "./PoolForm";
+import {Select} from "./Pickers";
 import "./receiptBatch.css";
 
 export default function GameForm({ existing, initialPoolId, close }: {
@@ -35,8 +39,14 @@ export default function GameForm({ existing, initialPoolId, close }: {
   const {t}=useTranslation("screens.games.importReceipt");
   const account=useAccount();
   const dispatch=useAppDispatch();
+  const store=useAppStore();
+  const pools=useAppSelector(s=>poolSelectors.selectAll(s.vault.pools));
   const [staged,setStaged]=useState<Game[]>([]);
   const [sharing,setSharing]=useState(false);
+  const [detectedNames,setDetectedNames]=useState<string[]>([]);
+  const [targetPool,setTargetPool]=useState<string|undefined>(undefined);
+  const [reviewPool,setReviewPool]=useState<{id:string;names:string[]}|null>(null);
+  const [saveError,setSaveError]=useState(false);
   const [people,setPeople]=useState<Person[]>([]);
   const {t:common}=useTranslation();
   const games=useAppSelector(s=>gameSelectors.selectAll(s.vault));
@@ -95,11 +105,12 @@ export default function GameForm({ existing, initialPoolId, close }: {
   const finish = (status: ReviewStatus, savedGames?: Game[]) => {
     if (!active) return;
     if(status==="saved"&&active.fingerprint){const file=fileMap.current.get(active.fingerprint);if(file)void archiveFile(file,active.fingerprint).catch(()=>{});}
+    if(status==="saved"&&savedGames?.length)setDetectedNames(old=>uniqueParticipantNames([...old,...detectParticipantNames(active.raw)]));
     const next = { ...completed, [active.id]: status };
     setCompleted(next);
     const all=[...staged,...(savedGames??[])];
     setStaged(all);
-    if(pending===1){if(all.length)setSharing(true);else if(initialPoolId&&status==="saved"&&items.length===1)close();}
+    if(pending===1&&all.length)setSharing(true);
   };
 
   const requestClose = () => {
@@ -107,7 +118,40 @@ export default function GameForm({ existing, initialPoolId, close }: {
     else close();
   };
 
-  if(sharing)return <Modal title={common("Compartilhar")} close={()=>{if(!saving)setConfirmClose(true);}}><form className="form" onSubmit={async e=>{e.preventDefault();if(saving)return;setSaving(true);try{dispatch(importSnapshot({version:1,games:staged,pools:[],draws:[]}));const targets=staged.filter(g=>!g.poolId).map(g=>({kind:"game" as const,id:g.id}));if(account&&!await account.flush())throw Error("sync");if(targets.length)await inviteAfterSave(account?.flush,targets,people);close();}catch{window.dispatchEvent(new CustomEvent("cotanexo:invite-warning",{detail:people.map(p=>p.email)}));}finally{setSaving(false);}}}>{staged.some(g=>!g.poolId)&&<ParticipantForm people={people} onChange={setPeople}/>}<ActionButton className="primary wide" type="submit" busy={saving}>{common("Salvar")}</ActionButton></form>{confirmClose&&<Modal title={t("closeTitle")} size="compact" close={()=>setConfirmClose(false)}><p>{t("closeHint")}</p><div className="modal-actions"><button className="secondary" onClick={()=>setConfirmClose(false)}>{t("continue")}</button><button className="danger" onClick={close}>{t("close")}</button></div></Modal>}</Modal>;
+  if(sharing){
+    const samePool=staged.length&&staged.every(g=>g.poolId===staged[0].poolId)?staged[0].poolId:undefined;
+    const target=targetPool??samePool??"";
+    const targetExists=!target||pools.some(p=>p.id===target);
+    return <Modal title={items.length?common("Revisar importação"):common("Compartilhar")} close={()=>{if(!saving)setConfirmClose(true);}}>
+      <form className="form" onSubmit={async e=>{
+        e.preventDefault();if(saving||detectedNames.length)return;
+        setSaving(true);setSaveError(false);
+        try{
+          if(account&&!await account.refresh())throw Error("sync");
+          const vault=store.getState().vault;
+          if(staged.some(g=>g.poolId&&!vault.pools.entities[g.poolId]))throw Error("pool removed");
+          dispatch(importSnapshot({version:1,games:staged,pools:[],draws:[]}));
+          const targets=staged.filter(g=>!g.poolId).map(g=>({kind:"game" as const,id:g.id}));
+          if(account&&!await account.flush())throw Error("sync");
+          if(targets.length)await inviteAfterSave(account?.flush,targets,people);
+          close();
+        }catch{setSaveError(true);}finally{setSaving(false);}
+      }}>
+        {detectedNames.length>0&&<>
+          <label>{common("Bolão dos participantes identificados")}<Select value={target} disabled={saving} onChange={e=>setTargetPool(e.target.value)}>
+            <option value="">{common("Criar novo bolão")}</option>{pools.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+          </Select></label>
+          <small>{common("Ao usar os nomes, todos os jogos desta importação serão vinculados ao bolão escolhido.")}</small>
+          <DetectedParticipants names={detectedNames} disabled={saving||!targetExists} onIgnore={()=>setDetectedNames([])} onUse={names=>setReviewPool({id:target,names})}/>
+        </>}
+        {!detectedNames.length&&staged.some(g=>!g.poolId)&&<ParticipantForm people={people} onChange={setPeople}/>}
+        {saveError&&<p role="alert" className="error">{common("Não foi possível concluir. Confira os dados e tente novamente.")}</p>}
+        <ActionButton className="primary wide" type="submit" busy={saving} disabled={!!detectedNames.length}>{common("Salvar")}</ActionButton>
+      </form>
+      {reviewPool&&(!reviewPool.id||pools.some(p=>p.id===reviewPool.id))&&<PoolForm pool={pools.find(p=>p.id===reviewPool.id)} suggestedParticipants={reviewPool.names} close={()=>setReviewPool(null)} onSaved={id=>{setStaged(old=>old.map(g=>({...g,poolId:id,poolAllocation:undefined})));setDetectedNames([]);setTargetPool(id);}}/>}
+      {confirmClose&&<Modal title={t("closeTitle")} size="compact" close={()=>setConfirmClose(false)}><p>{t("closeHint")}</p><div className="modal-actions"><button className="secondary" onClick={()=>setConfirmClose(false)}>{t("continue")}</button><button className="danger" onClick={close}>{t("close")}</button></div></Modal>}
+    </Modal>;
+  }
   if (excel) return <ExcelImport initialPoolId={initialPoolId} close={close} />;
   return (
     <Modal title={existing ? t("edit") : t("register")} close={requestClose} expanded>
@@ -167,7 +211,7 @@ export default function GameForm({ existing, initialPoolId, close }: {
         <GameEditor key={active?.id ?? existing?.id ?? "manual"} existing={existing}
           receipt={active} initialPoolId={initialPoolId} disabled={busy}
           onModeChange={mode => { preferredMode.current = mode; }}
-          deferSave={!existing&&!initialPoolId} batch={items.length > 1} onSaved={active ? games => {if(initialPoolId){finish("saved");}else finish("saved",games);} : games => {if(existing||initialPoolId){close();return;}setStaged(games);setSharing(true);}}
+          deferSave={!existing&&(!!active||!initialPoolId)} batch={items.length > 1} onSaved={active ? games => finish("saved",games) : games => {if(existing||initialPoolId){close();return;}setStaged(games);setSharing(true);}}
           onSkip={active && items.length > 1 ? () => finish("skipped") : undefined} />
       ) : (
         <div className="receipt-completion">

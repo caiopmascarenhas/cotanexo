@@ -31,6 +31,7 @@ export type ExcelBatch = { rows: ExcelRow[]; participants: string[]; name: strin
 import { fileFingerprint } from "./localVault";
 import { toDateInput, contestMatchesMode, knownContestDate } from "../domain/contests";
 import { viradaEditions } from "../domain/megaVirada";
+import {isCandidateName,uniqueParticipantNames} from "../domain/participantDetection";
 
 const keys = {
   mode: ["modalidade","tipo","mode","lottery"],
@@ -40,12 +41,12 @@ const keys = {
   date: ["datadacompra","data","purchasedate","fechadecompra","datacompra"],
   drawDate: ["datadosorteio","drawdate","fechadelsorteo","sorteiodata"],
   note: ["observacao","note","observacion"],
-  participant: ["participante","nome","nomedoparticipante","participant","name","nombre","apostador","member"],
+  participant: ["participante","nome","nomedoparticipante","participant","name","nombre","apostador","member","cotista","integrante","nombrecompleto","nomecompleto","nomedocotista"],
 };
 const numColumn = (s: string) => /^(?:d|dezena|numero|num|n|bola|ball|number)\d+$/.test(s) || /^\d{1,2}a?dezena$/.test(s);
 const indexColumn = (s: string) => /^(?:jogo|aposta|game|bet|id|ordem|linha|index|n|no|numerodojogo)$/.test(s);
 const generic = (s: string) => /^(?:planilha|sheet|hoja|aba|jogos?|games?|apostas?|bets?|numeros|dezenas|resumo|summary|consolidado|todos|total|boloes?|bolao|pools?|participantes?|members?|participants?|resultados?|results?|mega|megasena|megadavirada|dados|geral|controle|lista|loteria|loterias)(?:\d+)?$/.test(normalize(s));
-const participantName = (s: string) => s.trim().length <= 100 && /^[\p{L}][\p{L} .’'-]*$/u.test(s.trim()) && !generic(s);
+const participantName = (s: string) => isCandidateName(s) && !generic(s) && !parseMode(s);
 const parseMode = (v: unknown): Mode | undefined => {
   const n = normalize(v);
   if (n.includes("megadavirada") || n.includes("megasenadavirada")) return "megadavirada";
@@ -105,13 +106,13 @@ export function parseExcelSheet(file: string, name: string, rows: unknown[][]): 
       draft: {mode,contest,numbers,cost:parseAmount(get(row,"cost")),date:toDateInput(text(get(row,"date"))),drawDate:toDateInput(text(get(row,"drawDate"))),note:text(get(row,"note"))} });
   }
   if (result.length && participantName(name)) participants.add(name.trim());
-  if (!result.length && header < 0 && /^(participantes|members|participants|nombres|nomes)$/.test(normalize(name))) {
+  if (!result.length && header < 0 && /^(participantes|members|participants|nombres|nomes|cotistas|integrantes)$/.test(normalize(name))) {
     for (const row of rows) { const n = text(row[0]); if (participantName(n)) participants.add(n); }
   }
   if (!result.length && header >= 0 && columns.some(c=>keys.participant.includes(c))) {
     for (const row of body) { const n = text(get(row,"participant")); if (participantName(n)) participants.add(n); }
   }
-  return {rows:result,participants:[...participants]};
+  return {rows:result,participants:uniqueParticipantNames([...participants])};
 }
 export function completeExcelRow(row: ExcelRow, defaults: Partial<ExcelDraft>): Game | undefined {
   if (!row.draft) return;
@@ -141,5 +142,5 @@ export async function readExcel(files: File[]): Promise<ExcelBatch> {
       }
     } catch (e) { rows.push({id:crypto.randomUUID(),label:file.name,error:messageFromError(e,{key:"error",ns:"services.excelImport"})}); }
   }
-  return {rows,participants:[...participants],name:files[0]?.name.replace(/\.[^.]+$/,"").replace(/_/g," ").slice(0,120)??""};
+  return {rows,participants:uniqueParticipantNames([...participants]),name:files[0]?.name.replace(/\.[^.]+$/,"").replace(/_/g," ").slice(0,120)??""};
 }
