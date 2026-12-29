@@ -33,11 +33,16 @@
   "contest": "Sorteo {{number}}",
   "gameCount": "{{count}} juego(s) identificado(s)",
   "savedCount": "{{count}} comprobante(s) guardado(s).",
-  "duplicateFiles": "Se omitieron {{count}} archivo(s) ya registrados.",
+  "duplicateFiles": "{{count}} archivo(s) repetido(s) en esta selección o ya en la cola de revisión.",
   "pasteText": "Pega el texto del comprobante",
   "qrImport": "Leer código QR",
   "recognizeText": "Identificar juegos",
   "textImport": "Importar texto",
   "textNotRecognized": "No se pudieron identificar juegos en el texto.",
-  "allowReimport": "Permitir reimportar archivos ya registrados"
+  "allowReimport": "Permitir registrar nuevamente juegos ya registrados de este comprobante",
+  "registered": "Ya registrado",
+  "registeredCount": "{{count}} ya registrado(s)",
+  "alreadyRegisteredGames": "{{count}} ya registrado(s)",
+  "allRegistered": "Juegos identificados ya registrados",
+  "noDuplicatesAdded": "Los juegos identificados ya están en tu cuenta. No se añadieron juegos duplicados."
 }

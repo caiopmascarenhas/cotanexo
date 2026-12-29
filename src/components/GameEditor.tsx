@@ -83,7 +83,7 @@ export default function GameEditor({
     [error, setError] = useState<LocalizedMessage | null>(null),
     [review, setReview] = useState(!!receipt);
   const source = existing?.source ?? receipt?.source ?? "manual";
-  const recognizedCount = receipt?.parsed.rows.length ?? 0;
+  const recognizedCount = (receipt?.parsed.rows.length ?? 0) + (receipt?.alreadyRegistered ?? 0);
   const { latest, upcoming, query: latestQuery } = useLatestContest(mode);
   const contestValue = contest ?? (upcoming ? String(upcoming.contest) : "");
   const contestNumber = Number(contestValue);
@@ -211,6 +211,7 @@ export default function GameEditor({
                 ? t("recognized",{count:recognizedCount}) + (receipt.parsed.expectedRows && receipt.parsed.expectedRows !== recognizedCount ? t("missing",{count:receipt.parsed.expectedRows}) : "") + t("verify")
                 : t("notRecognized")}
             </div>
+            {!!receipt.alreadyRegistered && <p className="notice">{t("alreadyRegistered",{count:receipt.alreadyRegistered,newCount:receipt.parsed.rows.length})}</p>}
             <details>
               <summary>{t("raw")}</summary>
               <pre className="ocr-text">{formatReceiptPreview(receipt.raw)}</pre>

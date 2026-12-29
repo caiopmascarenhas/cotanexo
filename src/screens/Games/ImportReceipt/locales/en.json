@@ -33,11 +33,16 @@
   "contest": "Draw {{number}}",
   "gameCount": "{{count}} game(s) identified",
   "savedCount": "{{count}} receipt(s) saved.",
-  "duplicateFiles": "{{count}} previously recorded file(s) were skipped.",
+  "duplicateFiles": "{{count}} duplicate file(s) in this selection or already in the review queue.",
   "pasteText": "Paste receipt text",
   "qrImport": "Read QR code",
   "recognizeText": "Recognize games",
   "textImport": "Import text",
   "textNotRecognized": "No games could be recognized in the text.",
-  "allowReimport": "Allow reimporting previously recorded files"
+  "allowReimport": "Allow adding already registered games from this receipt again",
+  "registered": "Already registered",
+  "registeredCount": "{{count}} already registered",
+  "alreadyRegisteredGames": "{{count}} already registered",
+  "allRegistered": "Recognized games already registered",
+  "noDuplicatesAdded": "The recognized games are already in your account. No duplicate games were added."
 }

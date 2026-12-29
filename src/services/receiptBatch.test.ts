@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { MAX_RECEIPTS_PER_SELECTION, nextReceipt, readReceiptBatch } from "./receiptBatch";
+import { MAX_RECEIPTS_PER_SELECTION, nextReceipt, readReceiptBatch, reconcileReceipt, queuedReceiptFingerprints, mergeReceiptReviews, type ReadyReceipt } from "./receiptBatch";
 
 const pdf = new File(["pdf"], "primeiro.PDF", { type: "application/pdf" });
 const image = new File(["image"], "segundo.png", { type: "image/png" });
@@ -44,5 +44,50 @@ describe("importação em lote", () => {
     const results = await readReceiptBatch([pdf, image], "megasena", vi.fn(), read, controller.signal);
     expect(read).toHaveBeenCalledTimes(1);
     expect(results).toEqual([]);
+  });
+});
+
+describe("reimportação de comprovantes", () => {
+  const rows = Array.from({length:34},(_,i)=>[1,2,3,4,5,i+6].join(" "));
+  const fp = "a".repeat(64);
+  const receipt: ReadyReceipt = {
+    id:"ocr", status:"ready", name:"long.pdf", source:"pdf", fingerprint:fp, raw:"",
+    parsed:{mode:"megasena",contest:"1234",rows,expectedRows:34,unitCost:"6"},
+  };
+  const games = rows.map(row=>({
+    mode:"megasena" as const, contest:1234, numbers:row.split(" ").map(Number), sourceFingerprint:fp,
+  }));
+  it("informa que os 34 jogos já estão registrados, sem colocá-los novamente na fila", () => {
+    const result=reconcileReceipt(receipt,games);
+    expect(result).toMatchObject({status:"registered",alreadyRegistered:34});
+    expect(nextReceipt([result],{})).toBeUndefined();
+  });
+  it("recupera os 29 jogos restantes de uma importação parcial sem duplicar os cinco salvos", () => {
+    const result=reconcileReceipt(receipt,games.slice(0,5));
+    expect(result).toMatchObject({status:"ready",alreadyRegistered:5,parsed:{rows:rows.slice(5),expectedRows:34,unitCost:"6"}});
+    expect(nextReceipt([result],{})?.id).toBe(receipt.id);
+  });
+  it("não confunde outro comprovante ou concurso com este", () => {
+    expect(reconcileReceipt(receipt,games.map(g=>({...g,sourceFingerprint:"b".repeat(64)})))).toEqual(receipt);
+    expect(reconcileReceipt(receipt,games.map(g=>({...g,contest:1235})))).toEqual(receipt);
+  });
+  it("mantém combinações repetidas legítimas pelo número de ocorrências", () => {
+    const repeated={...receipt,parsed:{...receipt.parsed,rows:[rows[0],rows[0]],expectedRows:2}};
+    expect(reconcileReceipt(repeated,[games[0]])).toMatchObject({status:"ready",alreadyRegistered:1,parsed:{rows:[rows[0]]}});
+  });
+  it("não declara uma leitura incompleta como completamente registrada", () => {
+    const partial={...receipt,parsed:{...receipt.parsed,rows:rows.slice(0,5)}};
+    expect(reconcileReceipt(partial,games.slice(0,5))).toMatchObject({status:"ready",alreadyRegistered:5,parsed:{rows:[],expectedRows:34}});
+  });
+  it("permite nova leitura após falha, leitura vazia ou comprovante ignorado", () => {
+    const failed={id:"previous",status:"error" as const,name:receipt.name,source:"pdf" as const,fingerprint:fp,message:{key:"error"}};
+    const empty={...receipt,id:"empty",parsed:{...receipt.parsed,rows:[]}};
+    expect(queuedReceiptFingerprints([failed,empty,receipt],{ocr:"skipped"}).size).toBe(0);
+    expect(queuedReceiptFingerprints([receipt],{}).has(fp)).toBe(true);
+    expect(queuedReceiptFingerprints([receipt],{ocr:"saved"}).has(fp)).toBe(true);
+    expect(mergeReceiptReviews([failed,empty],[receipt])).toEqual([receipt]);
+  });
+  it("só permite cadastrar de novo os 34 jogos por escolha explícita", () => {
+    expect(reconcileReceipt(receipt,games,true)).toEqual(receipt);
   });
 });

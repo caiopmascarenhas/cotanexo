@@ -32,5 +32,6 @@
   "poolHint": "Vincule apenas jogos do mesmo comprovante coletivo. Informe o valor integral do jogo.",
   "saveDuplicate": "Salvar mesmo assim",
   "duplicateCheck": "Já existem jogos com as mesmas dezenas neste concurso. Verifique antes de salvar.",
-  "contestMismatch": "Esse concurso não pertence à modalidade selecionada. Selecione a Mega-Sena ou a Mega da Virada correspondente."
+  "contestMismatch": "Esse concurso não pertence à modalidade selecionada. Selecione a Mega-Sena ou a Mega da Virada correspondente.",
+  "alreadyRegistered": "{{count}} jogo(s) já cadastrado(s) deste comprovante. {{newCount}} jogo(s) novo(s) identificado(s) para revisão."
 }

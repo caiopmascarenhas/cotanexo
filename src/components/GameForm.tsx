@@ -17,6 +17,9 @@ import {
   MAX_RECEIPTS_PER_SELECTION,
   nextReceipt,
   readReceiptBatch,
+  reconcileReceipt,
+  queuedReceiptFingerprints,
+  mergeReceiptReviews,
   type ReceiptReview,
   type ReviewStatus,
 } from "../services/receiptBatch";
@@ -52,7 +55,6 @@ export default function GameForm({ existing, initialPoolId, close }: {
   const [people,setPeople]=useState<Person[]>([]);
   const [manualPeople,setManualPeople]=useState<ManualGameParticipant[]>([]);
   const {t:common}=useTranslation();
-  const games=useAppSelector(s=>gameSelectors.selectAll(s.vault));
   const [textOpen,setTextOpen]=useState(false),[rawText,setRawText]=useState("");
   const [duplicateFiles,setDuplicateFiles]=useState(0);
   const [allowReimport,setAllowReimport]=useState(false);
@@ -71,6 +73,7 @@ export default function GameForm({ existing, initialPoolId, close }: {
   const pending = items.filter(item => item.status === "ready" && !completed[item.id]).length;
   const saved = items.filter(item => completed[item.id] === "saved").length;
   const failed = items.filter(item => item.status === "error").length;
+  const registered = items.filter(item => item.status === "registered").length;
   const skipped = items.filter(item => completed[item.id] === "skipped").length;
   const [saving,setSaving]=useState(false);
   const busy = !!progress;
@@ -86,11 +89,15 @@ export default function GameForm({ existing, initialPoolId, close }: {
     setError(null);
     setPendingFiles(files.map(f=>f.name));setProgress(t("preparing",{count:files.length}));
     try {
-      const unique:File[]=[];const seen=new Set([...(allowReimport?[]:games.flatMap(g=>g.sourceFingerprint?[g.sourceFingerprint]:[])),...fileMap.current.keys()]);let duplicates=0;
+      const unique:File[]=[];const seen=queuedReceiptFingerprints(items,completed);let duplicates=0;
       for(const file of files){if(file.size>15*1024*1024){unique.push(file);continue;}const fp=await fileFingerprint(file);if(seen.has(fp)){duplicates++;continue;}seen.add(fp);fileMap.current.set(fp,file);unique.push(file);}
       setDuplicateFiles(duplicates);
       const reviewed = await readReceiptBatch(unique, active?.parsed.mode ?? preferredMode.current, setProgress, undefined, controller.signal);
-      if (!controller.signal.aborted) setItems(current => [...current, ...reviewed]);
+      if (!controller.signal.aborted) {
+        const knownGames=gameSelectors.selectAll(store.getState().vault);
+        const reconciled=reviewed.map(item=>reconcileReceipt(item,knownGames,allowReimport));
+        setItems(current => mergeReceiptReviews(current,reconciled));
+      }
     } catch (err) {
       if (!controller.signal.aborted) setError(messageFromError(err,{key:"error",ns:"screens.games.importReceipt"}));
     } finally {
@@ -191,18 +198,18 @@ export default function GameForm({ existing, initialPoolId, close }: {
                 <h3>{t("receipts")}</h3>
                 <span className="status">{t("fileCount",{count:items.length})}</span>
               </div>
-              <p className="muted">{t("summary",{saved,pending,failed})}{skipped > 0 ? " · " + t("skippedCount",{count:skipped}) : ""}</p>
+              <p className="muted">{t("summary",{saved,pending,failed})}{registered > 0 ? " · " + t("registeredCount",{count:registered}) : ""}{skipped > 0 ? " · " + t("skippedCount",{count:skipped}) : ""}</p>
               <div className="receipt-queue-list">
                 {items.map(item => (
                   <article className={"receipt-queue-item " + (active?.id === item.id ? "receipt-current" : "")} key={item.id}>
-                    <span className="receipt-icon">{item.status === "error" ? <AlertCircle size={18} /> : completed[item.id] === "saved" ? <CheckCircle size={18} /> : <Clock size={18} />}</span>
+                    <span className="receipt-icon">{item.status === "error" ? <AlertCircle size={18} /> : item.status === "registered" || completed[item.id] === "saved" ? <CheckCircle size={18} /> : <Clock size={18} />}</span>
                     <div>
                       <b>{item.name}</b>
                       {item.status === "error" ? <small className="error">{formatMessage(item.message)}</small> :
-                        <small>{modes[item.parsed.mode].name} · {item.parsed.contest ? t("contest",{number:item.parsed.contest}) : t("confirmContest")} · {t("gameCount",{count:item.parsed.rows.length})}</small>}
+                        <small>{modes[item.parsed.mode].name} · {item.parsed.contest ? t("contest",{number:item.parsed.contest}) : t("confirmContest")} · {t("gameCount",{count:item.parsed.rows.length + (item.status === "ready" ? item.alreadyRegistered ?? 0 : 0)})}{!!item.alreadyRegistered && " · " + t("alreadyRegisteredGames",{count:item.alreadyRegistered})}</small>}
                     </div>
-                    <span className={"status " + (completed[item.id] === "saved" ? "won" : item.status === "error" || active?.id === item.id ? "pending" : "")}>
-                      {item.status === "error" ? t("failed") : completed[item.id] === "saved" ? t("saved") : completed[item.id] === "skipped" ? t("skipped") : active?.id === item.id ? t("review") : t("queue")}
+                    <span className={"status " + (item.status === "registered" || completed[item.id] === "saved" ? "won" : item.status === "error" || active?.id === item.id ? "pending" : "")}>
+                      {item.status === "error" ? t("failed") : item.status === "registered" ? t("registered") : completed[item.id] === "saved" ? t("saved") : completed[item.id] === "skipped" ? t("skipped") : active?.id === item.id ? t("review") : t("queue")}
                     </span>
                   </article>
                 ))}
@@ -221,8 +228,8 @@ export default function GameForm({ existing, initialPoolId, close }: {
       ) : (
         <div className="receipt-completion">
           <Check size={24} />
-          <h3>{saved ? t("done") : t("none")}</h3>
-          <p className="muted">{t("savedCount",{count:saved})}{failed ? t("failedNote") : ""}</p>
+          <h3>{saved ? t("done") : registered && !failed ? t("allRegistered") : t("none")}</h3>
+          <p className="muted">{registered && !saved ? t("noDuplicatesAdded") : t("savedCount",{count:saved})}{failed ? t("failedNote") : ""}</p>
           <button type="button" className="primary wide" disabled={busy} onClick={close}>{t("finish")}</button>
           <button type="button" className="secondary wide" disabled={busy} onClick={() => { setItems([]); setCompleted({}); }}>{t("manual")}</button>
         </div>
