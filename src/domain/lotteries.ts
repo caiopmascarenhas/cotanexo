@@ -127,6 +127,9 @@ export const displayMode = (mode: Mode, contest: number): Mode =>
   (mode === "megasena" || mode === "megadavirada") && isViradaContest(contest) ? "megadavirada" : contestMode(mode, contest);
 export const contestMode = (mode: Mode, _contest: number): Mode =>
   mode === "megadavirada" ? "megasena" : mode;
+export const manualGameParticipantSchema=z.object({id:z.string().min(1),name:z.string().trim().min(1).max(100),contributionPaid:z.boolean().default(false)});
+export type ManualGameParticipant=z.infer<typeof manualGameParticipantSchema>;
+export const newManualGameParticipant=():ManualGameParticipant=>({id:"manual:"+crypto.randomUUID(),name:"",contributionPaid:false});
 export const gameSchema = z
   .object({
     id: z.string().min(1),
@@ -141,6 +144,7 @@ export const gameSchema = z
       participants:z.array(z.object({id:z.string(),name:z.string(),shares:z.number().int().positive(),contributionPaid:z.boolean(),contributionWeight:z.number().int().nonnegative().optional()})).max(500),
       contributionMode:z.enum(divisionModes).optional()
     }).optional(),
+    manualParticipants:z.array(manualGameParticipantSchema).max(500).optional(),
     sourceFingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(),
     sourceName: z.string().max(300).optional(),
     claimedAt: z.string().optional(),
@@ -157,6 +161,7 @@ export const gameSchema = z
       .optional(),
   })
   .superRefine((g, ctx) => {
+    if(g.manualParticipants&&new Set(g.manualParticipants.map(p=>p.id)).size!==g.manualParticipants.length)ctx.addIssue({code:"custom",path:["manualParticipants"],message:"Identificadores de participantes duplicados."});
     if(g.poolAllocation){
       const {participants,totalShares}=g.poolAllocation;
       if((usesShares(g.poolAllocation.contributionMode)&&participants.reduce((sum,p)=>sum+p.shares,0)>totalShares)||new Set(participants.map(p=>p.id)).size!==participants.length)

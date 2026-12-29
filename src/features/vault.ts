@@ -65,6 +65,10 @@ export const vault = createSlice({
       }
       poolAdapter.upsertOne(s.pools, a.payload);
     },
+    savePoolAndApplyCurrentAllocation:(s,a:PayloadAction<Pool>)=>{
+      poolAdapter.upsertOne(s.pools,a.payload);
+      for(const g of Object.values(s.entities))if(g.poolId===a.payload.id)delete g.poolAllocation;
+    },
     deletePool: (s, a: PayloadAction<string>) => {
       poolAdapter.removeOne(s.pools, a.payload);
       for (const g of Object.values(s.entities))
@@ -123,6 +127,7 @@ export const {
   hydrateSnapshot,
   storageFailed,
   savePool,
+  savePoolAndApplyCurrentAllocation,
   deletePool,
   deletePoolAndGames,
   linkPoolGames,

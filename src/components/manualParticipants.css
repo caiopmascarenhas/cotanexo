@@ -1,0 +1,6 @@
+.participant-category{border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0;background:var(--surface)}
+.participant-category h3{margin:0 0 5px;font-size:15px}
+.participant-category small{display:block;line-height:1.45;overflow-wrap:anywhere}
+.participant-category .participant-editor{margin:0}
+.participant-category .wide{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.participant-category .wide svg{flex:none}

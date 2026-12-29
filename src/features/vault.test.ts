@@ -11,6 +11,7 @@ import {
   deleteGame,
   deleteGames,
   savePool,
+  savePoolAndApplyCurrentAllocation,
   deletePool,
   linkPoolGames,
   gameSelectors,
@@ -45,6 +46,14 @@ describe("persistência", () => {
       game,
     ]);
   });
+  it("persiste e restaura participantes manuais do jogo, inclusive pagamentos", async () => {
+    const manualParticipants=[{id:"manual:ana",name:"Ana",contributionPaid:true},{id:"manual:pedro",name:"Pedro",contributionPaid:false}];
+    store.dispatch(saveGame({...game,manualParticipants}));
+    expect((await savedSnapshot()).games[0].manualParticipants).toEqual(manualParticipants);
+    store.dispatch(saveGame({...game,manualParticipants:manualParticipants.slice(1)}));
+    expect((await savedSnapshot()).games[0].manualParticipants).toEqual(manualParticipants.slice(1));
+    expect(snapshotSchema.safeParse({version:1,games:[{...game,manualParticipants:[manualParticipants[0],manualParticipants[0]]}],pools:[],draws:[]}).success).toBe(false);
+  });
   it("persiste exclusão", async () => {
     store.dispatch(saveGame(game));
     store.dispatch(deleteGame(game.id));
@@ -69,6 +78,18 @@ describe("persistência de bolões", () => {
     store.dispatch(deleteGame(game.id));
     store.dispatch(deletePool(p.id));
     data.clear();
+  });
+  it("recalcula o rateio dos jogos existentes somente quando solicitado",async()=>{
+    const first={...p,contributionMode:"equal_split" as const};
+    store.dispatch(savePool(first));
+    store.dispatch(saveGame({...game,poolId:p.id}));
+    const next={...first,participants:[...first.participants,newManualParticipant("Novo")]};
+    store.dispatch(savePool(next));
+    expect(store.getState().vault.entities[game.id].poolAllocation?.participants).toEqual(first.participants);
+    store.dispatch(savePoolAndApplyCurrentAllocation(next));
+    const snapshot=await savedSnapshot();
+    expect(snapshot.games[0].poolAllocation).toBeUndefined();
+    expect(snapshot.pools[0].participants).toEqual(next.participants);
   });
   it("aceita snapshots legados sem bolões", () =>
     expect(

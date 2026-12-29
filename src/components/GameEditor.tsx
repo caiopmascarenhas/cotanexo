@@ -145,6 +145,7 @@ export default function GameEditor({
         drawDate: drawDate || undefined,
         poolId: poolId || undefined,
         poolAllocation:existing?.poolId===poolId?existing?.poolAllocation:undefined,
+        manualParticipants:existing?.manualParticipants,
         numbers: ticketNumbers(mode, draft),
         cost: Number(cost),
         date,

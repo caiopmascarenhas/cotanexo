@@ -3,7 +3,8 @@ import {Users,UserPlus,Trash2} from "lucide-react";
 import {useTranslation} from "react-i18next";
 import {listOwnedActiveInvites,INVITATIONS_CHANGED,type Invite,type Target} from "../services/invitations";
 import {listFriends,type Friend} from "../services/friends";
-import type {Pool} from "../domain/pools";
+import {isManualParticipant,type Pool} from "../domain/pools";
+import type {Game} from "../domain/lotteries";
 import {ActionButton} from "./Feedback/Feedback";
 import {MemberStatus} from "./MemberStatus";
 import {Skeleton} from "./Skeleton/Skeleton";
@@ -33,16 +34,19 @@ export function useMemberships(userId:string|undefined,enabled=true):Memberships
  return {items,friends,loading:!enabled||loading,failed,refresh:()=>load(true)};
 }
 export function invitesFor(items:Invite[],target:Target){return items.filter(i=>i.kind===target.kind&&i.item_id===target.id&&i.status!=="declined"&&i.status!=="revoked");}
-export function ItemParticipants({target,memberships,onAdd,onRemove,pool,showPoolMembers=false,excludePoolMembers=false}:{
- target:Target;memberships:Memberships;onAdd:(target:Target)=>void;onRemove:(member:ParticipantRemoval)=>void;pool?:Pool;showPoolMembers?:boolean;excludePoolMembers?:boolean;
+export function ItemParticipants({target,memberships,onAdd,onRemove,pool,game,showPoolMembers=false,excludePoolMembers=false}:{
+ target:Target;memberships:Memberships;onAdd:(target:Target)=>void;onRemove:(member:ParticipantRemoval)=>void;pool?:Pool;game?:Game;showPoolMembers?:boolean;excludePoolMembers?:boolean;
 }){
  const {t}=useTranslation();
- const local=showPoolMembers?pool?.participants??[]:[];
+ const local=target.kind==="game"?game?.manualParticipants??[]:showPoolMembers?pool?.participants??[]:[];
+ const [expanded,setExpanded]=useState(false);
  const matching=new Set((pool?.participants??[]).flatMap(p=>{const email=memberships.friends.find(f=>f.id===p.id)?.email;return email?[email.toLowerCase()]:[];}));
  const items=invitesFor(memberships.items,target).filter(i=>!excludePoolMembers&&!showPoolMembers||!matching.has(i.recipient_email.toLowerCase()));
- const title=target.kind==="game"?"Participantes do jogo":excludePoolMembers?"Acesso compartilhado ao bolão":"Participantes do bolão";
+ const title=target.kind==="game"?(game?.poolId?"Participantes adicionais do jogo":"Participantes do jogo"):excludePoolMembers?"Acesso compartilhado ao bolão":"Participantes do bolão";
+ if(game?.poolId&&!local.length&&!items.length&&!memberships.loading&&!memberships.failed)return <section className="item-participants"><button className="text-btn" type="button" onClick={()=>onAdd(target)}><UserPlus size={16}/>{t("Adicionar participante só a este jogo")}</button></section>;
+ const limit=showPoolMembers&&!expanded?3:local.length;
  return <section className="item-participants" aria-label={t(title)}>
-  <div className="spread item-participants-head"><h4><Users size={16}/>{t(title)}</h4><button type="button" className="text-btn" onClick={()=>onAdd(target)}><UserPlus size={16}/>{t("Adicionar")}</button></div>
+  <div className="spread item-participants-head"><h4><Users size={16}/>{t(title)}</h4><button type="button" className="text-btn" onClick={()=>onAdd(target)}><UserPlus size={16}/>{t(excludePoolMembers?"Compartilhar":"Gerenciar")}</button></div>
   {memberships.loading&&!items.length?<div className="item-participant-row" aria-busy="true"><Skeleton width={34} height={34} round/><div className="item-participant-info"><Skeleton width="70%" height={15}/><Skeleton width="45%" height={12}/></div><Skeleton width={36} height={36}/></div>:<>
   {memberships.failed&&<div className="spread"><small>{t("Não foi possível consultar os convites.")}</small><ActionButton type="button" className="text-btn" busy={memberships.loading} onClick={()=>void memberships.refresh()}>{t("Atualizar")}</ActionButton></div>}
   {!items.length&&!local.length&&!memberships.failed&&!memberships.loading&&<small className="muted">{t(excludePoolMembers?"Nenhum convidado adicional.":"Nenhum participante vinculado.")}</small>}
@@ -51,6 +55,7 @@ export function ItemParticipants({target,memberships,onAdd,onRemove,pool,showPoo
    <div className="item-participant-info"><b>{i.recipient_nickname||i.recipient_email}</b>{i.recipient_nickname&&<small>{i.recipient_email}</small>}<MemberStatus paid={i.paid} status={i.status}/></div>
    <button type="button" className="icon-btn member-remove" title={t("Remover participante")} aria-label={t("Remover participante")+": "+(i.recipient_nickname||i.recipient_email)} onClick={()=>onRemove({target,name:i.recipient_nickname||i.recipient_email,inviteId:i.id})}><Trash2 size={17}/></button>
   </div>)}</>}
-  {local.map(p=><div key={p.id} className="item-participant-row"><span className="item-participant-avatar">{p.name.slice(0,2).toUpperCase()}</span><div className="item-participant-info"><b>{p.name}</b><MemberStatus paid={p.contributionPaid} status={invitesFor(memberships.items,target).find(i=>i.recipient_email.toLowerCase()===memberships.friends.find(f=>f.id===p.id)?.email.toLowerCase())?.status}/></div><button className="icon-btn member-remove" type="button" aria-label={t("Remover do bolão")+": "+p.name} title={t("Remover do bolão")} onClick={()=>onRemove({target:{kind:"pool",id:pool!.id},name:p.name,memberId:p.id})}><Trash2 size={17}/></button></div>)}
+  {local.slice(0,limit).map(p=><div key={p.id} className="item-participant-row"><span className="item-participant-avatar">{p.name.slice(0,2).toUpperCase()}</span><div className="item-participant-info"><b>{p.name}</b>{(target.kind==="game"||("shares" in p&&isManualParticipant(p)))&&<small>{t("Cadastro manual")}</small>}<MemberStatus paid={p.contributionPaid} status={invitesFor(memberships.items,target).find(i=>i.recipient_email.toLowerCase()===memberships.friends.find(f=>f.id===p.id)?.email.toLowerCase())?.status}/></div><button className="icon-btn member-remove" type="button" aria-label={t(target.kind==="pool"?"Remover do bolão":"Remover participante")+": "+p.name} title={t(target.kind==="pool"?"Remover do bolão":"Remover participante")} onClick={()=>onRemove({target,name:p.name,memberId:p.id})}><Trash2 size={17}/></button></div>)}
+ {showPoolMembers&&local.length>3&&<button type="button" className="text-btn" onClick={()=>setExpanded(v=>!v)}>{expanded?t("Mostrar menos"):t("Ver todos os participantes ({{count}})",{count:local.length})}</button>}
  </section>;
 }

@@ -17,6 +17,10 @@ describe("campos específicos da divisão do bolão",()=>{
   expect(markup).not.toContain("Total de cotas do comprovante");
   expect(markup.match(/>Participantes<\/h3>/g)).toHaveLength(1);
  });
+ it("abre a gestão de um bolão existente com o cadastro manual antes dos amigos",()=>{
+  const markup=renderToStaticMarkup(<Provider store={store}><PoolForm pool={{...base,contributionMode:"equal_split"}} participantsOnly close={()=>{}} onSaved={()=>{}}/></Provider>);
+  expect(markup).toContain("Salvar participantes");expect(markup).toContain("Pessoas sem conta");expect(markup.indexOf("Adicionar participante manualmente")).toBeLessThan(markup.indexOf("Amigos da sua lista"));
+ });
  it("apresenta somente cotas no modo proporcional",()=>{
   const markup=html({...base,contributionMode:"shares"});
   expect(markup).toContain("Total de cotas do comprovante");

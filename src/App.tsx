@@ -60,6 +60,8 @@ import Pools from "./components/Pools";
 import Insights from "./components/Insights";
 import {useAccount} from "./components/AccountWorkspace";
 import Invitations from "./components/Invitations";
+import PoolForm from "./components/PoolForm";
+import ManualGameParticipants from "./components/ManualGameParticipants";
 import {actInvite,type Target} from "./services/invitations";
 import {ItemParticipants,useMemberships,type ParticipantRemoval} from "./components/ItemParticipants";
 import CloudSettings from "./components/CloudSettings";
@@ -139,10 +141,13 @@ export default function App({loading=false}:{loading?:boolean}) {
   const [inviteWarning,setInviteWarning]=useState<string[]>([]);
   useEffect(()=>{const listener=(event:Event)=>setInviteWarning(old=>[...new Set([...old,...(event as CustomEvent<string[]>).detail])]);window.addEventListener("cotanexo:invite-warning",listener);return()=>window.removeEventListener("cotanexo:invite-warning",listener);},[]);
   const [invites,setInvites]=useState<Target|true|null>(null);
+  const [manageTarget,setManageTarget]=useState<Target|null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const dispatch = useAppDispatch(),
     store = useAppStore();
   const v = useAppSelector((s) => s.vault);
+  const managedGame=manageTarget?.kind==="game"?v.entities[manageTarget.id]:undefined;
+  const managedPool=manageTarget?.kind==="pool"?v.pools.entities[manageTarget.id]:undefined;
   const games = useMemo(() => gameSelectors.selectAll(v), [v]);
   const records = useMemo(
     () =>
@@ -181,10 +186,17 @@ export default function App({loading=false}:{loading?:boolean}) {
         await account.refresh();
       }else if(memberRemove.memberId){
         if(!await account.refresh())throw Error("sync");
+        if(memberRemove.target.kind==="game"){
+          const game=store.getState().vault.entities[memberRemove.target.id];
+          if(game)dispatch(saveGame({...game,manualParticipants:(game.manualParticipants??[]).filter(p=>p.id!==memberRemove.memberId)}));
+          if(!await account.flush())throw Error("sync");
+          if(store.getState().vault.entities[memberRemove.target.id]?.manualParticipants?.some(p=>p.id===memberRemove.memberId))throw Error("concurrent change");
+        }else{
         const pool=store.getState().vault.pools.entities[memberRemove.target.id];
         if(pool)dispatch(savePool({...pool,participants:pool.participants.filter(p=>p.id!==memberRemove.memberId)}));
         if(!await account.flush())throw Error("sync");
         if(store.getState().vault.pools.entities[memberRemove.target.id]?.participants.some(p=>p.id===memberRemove.memberId))throw Error("concurrent change");
+        }
       }
       await memberships.refresh();setMemberRemove(null);
     }catch{setMemberError(true);}finally{setMemberBusy(false);}
@@ -332,8 +344,8 @@ export default function App({loading=false}:{loading?:boolean}) {
       {g.note && <p className="note">{g.note}</p>}
       {g.sourceFingerprint&&<ActionButton className="text-btn" busy={downloading===g.id} disabled={!!downloading} onClick={()=>void downloadReceipt(g)}>{t("Baixar comprovante")}</ActionButton>}
       {a.status==="won"&&<div className="form"><small>{g.claimedAt?t("Resgate registrado"):t("Resgate não registrado")}{!g.claimedAt&&claimDeadline(v.draws[key(g.mode,g.contest)]?.date)?" · "+formatDate(claimDeadline(v.draws[key(g.mode,g.contest)]?.date)):""}</small><button className="secondary" onClick={()=>dispatch(saveGame({...g,claimedAt:g.claimedAt?undefined:new Date().toISOString()}))}>{t(g.claimedAt?"Desfazer resgate":"Marcar resgatado")}</button></div>}
-      <ItemParticipants target={{kind:"game",id:g.id}} memberships={memberships} onAdd={setInvites} onRemove={requestMemberRemoval}/>
-      {g.poolId&&v.pools.entities[g.poolId]&&<ItemParticipants target={{kind:"pool",id:g.poolId}} pool={v.pools.entities[g.poolId]} showPoolMembers memberships={memberships} onAdd={setInvites} onRemove={requestMemberRemoval}/>}
+      {g.poolId&&v.pools.entities[g.poolId]&&<ItemParticipants target={{kind:"pool",id:g.poolId}} pool={v.pools.entities[g.poolId]} showPoolMembers memberships={memberships} onAdd={setManageTarget} onRemove={requestMemberRemoval}/>}
+      <ItemParticipants target={{kind:"game",id:g.id}} game={g} memberships={memberships} onAdd={setManageTarget} onRemove={requestMemberRemoval}/>
       <div className="game-footer">
         <span>
           {a.hits !== null ? t("{{count}} acertos",{count:a.hits}) + " · " : ""}
@@ -550,7 +562,7 @@ export default function App({loading=false}:{loading?:boolean}) {
             </>
           )}
           {page === "pools" && (
-            <Pools memberships={memberships} onMemberRemove={requestMemberRemoval} onGameShare={setInvites}
+            <Pools memberships={memberships} onMemberRemove={requestMemberRemoval} onGameShare={setInvites} onManageParticipants={setManageTarget}
               onShare={(id)=>setInvites({kind:"pool",id})}
               onRegister={(id) => {
                 setFormPoolId(id);
@@ -607,6 +619,8 @@ export default function App({loading=false}:{loading?:boolean}) {
           </footer>
         </div>
       </main>
+      {managedGame&&<ManualGameParticipants key={managedGame.id} game={managedGame} close={()=>setManageTarget(null)} onInvite={()=>{setInvites({kind:"game",id:managedGame.id});setManageTarget(null);}}/>}
+      {managedPool&&<PoolForm key={managedPool.id} pool={managedPool} participantsOnly close={()=>setManageTarget(null)} onSaved={()=>void memberships.refresh()}/>}
       {invites&&<Invitations target={invites===true?undefined:invites} close={()=>setInvites(null)}/>}
       {exportOpen && <ExportReports kind="games" ids={filtered.map(r=>r.g.id)} close={()=>setExportOpen(false)}/>}
       {form && (
@@ -688,7 +702,7 @@ export default function App({loading=false}:{loading?:boolean}) {
       )}
       {memberRemove&&<Modal title={t("Remover participante")} size="compact" close={()=>{if(!memberBusy)setMemberRemove(null);}}>
         <p><strong>{memberRemove.name}</strong></p>
-        <p>{t(memberRemove.target.kind==="pool"?"O participante perderá o acesso ao bolão. O histórico será preservado.":"O participante perderá o acesso a este jogo. A amizade será mantida.")}</p>
+        <p>{t(memberRemove.memberId?(memberRemove.target.kind==="pool"?"O participante será removido do bolão. O histórico será preservado.":"O cadastro manual será removido somente deste jogo."):memberRemove.target.kind==="pool"?"O participante perderá o acesso ao bolão. O histórico será preservado.":"O participante perderá o acesso a este jogo. A amizade será mantida.")}</p>
         {memberError&&<p role="alert" className="error">{t("Não foi possível concluir. Confira os dados e tente novamente.")}</p>}
         <div className="modal-actions"><button className="secondary" disabled={memberBusy} onClick={()=>setMemberRemove(null)}>{t("Cancelar")}</button><ActionButton className="danger" busy={memberBusy} onClick={()=>void removeParticipant()}>{t("Remover participante")}</ActionButton></div>
       </Modal>}

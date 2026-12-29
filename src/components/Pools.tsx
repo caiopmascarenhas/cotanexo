@@ -46,7 +46,7 @@ import PoolLedger from "./PoolLedger";
 import {syncResults} from "../app/syncResults";
 
 type Props = {
-  memberships:Memberships;onMemberRemove:(m:ParticipantRemoval)=>void;onGameShare:(target:Target)=>void;
+  memberships:Memberships;onMemberRemove:(m:ParticipantRemoval)=>void;onGameShare:(target:Target)=>void;onManageParticipants?:(target:Target)=>void;
   onShare: (poolId:string)=>void;
   onRegister: (poolId: string) => void;
   onEditGame: (game: Game) => void;
@@ -60,7 +60,7 @@ const resultLabels = {
   review: "Conferência manual",
 };
 
-export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,onRegister, onEditGame, onReviewGame }: Props) {
+export default function Pools({ memberships,onMemberRemove,onGameShare,onManageParticipants=onGameShare,onShare,onRegister, onEditGame, onReviewGame }: Props) {
   const {t,i18n}=useTranslation();
   const [exportOpen, setExportOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -355,8 +355,8 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,o
                   {t(divisionLabel(pool.contributionMode))}
                 </p>
               </div>
-              <button className="secondary" onClick={() => setEdit(pool)}>
-                <Plus size={17} />{" "}{t("Participantes")}
+              <button className="secondary" onClick={() => onManageParticipants({kind:"pool",id:pool.id})}>
+                <Plus size={17} />{" "}{t("Gerenciar participantes")}
               </button>
             </div>
             {!stats.completed && (
@@ -524,7 +524,7 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,o
                       </button>
                     </div>
                     <Balls mode={g.mode} numbers={g.numbers} />
-                    <ItemParticipants target={{kind:"game",id:g.id}} memberships={memberships} onAdd={onGameShare} onRemove={onMemberRemove}/>
+                    <ItemParticipants target={{kind:"game",id:g.id}} game={g} memberships={memberships} onAdd={onManageParticipants} onRemove={onMemberRemove}/>
                     <div className="game-footer">
                       <span>{translateAssessmentDetail(a.detail)}</span>
                       {a.status === "won" && (

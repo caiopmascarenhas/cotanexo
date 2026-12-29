@@ -10,11 +10,12 @@ import { Trash2,UserRoundPlus } from "lucide-react";
 import { Modal } from "./Shared";
 import { Select } from "./Pickers";
 import { divisionFields,isManualParticipant,newManualParticipant,poolSchema, type Pool, type Participant } from "../domain/pools";
-import { useAppDispatch,useAppStore } from "../app/hooks";
+import { useAppDispatch,useAppStore,useAppSelector } from "../app/hooks";
 import {EMPTY_SNAPSHOT,mergeVault} from "../services/vaultMerge";
-import { savePool } from "../features/vault";
+import { savePool,savePoolAndApplyCurrentAllocation } from "../features/vault";
 import {usesShares,isCustom,type DivisionMode} from "../domain/poolDivision";
 import "./poolDivision.css";
+import "./manualParticipants.css";
 import {uniqueParticipantNames} from "../domain/participantDetection";
 
 export default function PoolForm({
@@ -22,16 +23,22 @@ export default function PoolForm({
   close,
   onSaved,
   suggestedParticipants=[],
+  participantsOnly=false,
 }: {
   pool?: Pool;
   suggestedParticipants?: string[];
+  participantsOnly?:boolean;
   close: () => void;
   onSaved: (id: string) => void;
 }) {
   const {t}=useTranslation("screens.pools.form");
+  const {t:common}=useTranslation();
+  const [applyExisting,setApplyExisting]=useState(false);
+  const [originalPool]=useState(pool);
   const dispatch = useAppDispatch();
   const store=useAppStore();
   const account=useAccount();
+  const hasLinkedGames=useAppSelector(s=>!!pool&&Object.values(s.vault.entities).some(g=>g.poolId===pool.id));
   const [busy,setBusy]=useState(false);
   const [id]=useState(()=>pool?.id??crypto.randomUUID());
   const [people,setPeople]=useState<Person[]>([]);
@@ -63,7 +70,7 @@ export default function PoolForm({
     <PaymentSwitch checked={p.contributionPaid} label={t("label15")} disabled={busy} onChange={contributionPaid=>update(p.id,{contributionPaid})}/>
   </>;
   return (
-    <Modal title={pool ? t("label0") : t("label1")} close={()=>{if(!busy)close();}}>
+    <Modal title={participantsOnly?common("Gerenciar participantes do bolão"):pool?t("label0"):t("label1")} closeDisabled={busy} close={close}>
       <form
         className="form"
         onSubmit={async(e) => {
@@ -89,23 +96,20 @@ export default function PoolForm({
               if(account&&!await account.refresh())throw Error("sync");
               const current=store.getState().vault.pools.entities[id];
               if(!current){setError({key:"Este registro foi alterado em outra sessão. Reabra a edição para continuar."});return;}
-              const merged=mergeVault({...EMPTY_SNAPSHOT,pools:[pool]},{...EMPTY_SNAPSHOT,pools:[candidate]},{...EMPTY_SNAPSHOT,pools:[current]});
+              const merged=mergeVault({...EMPTY_SNAPSHOT,pools:[originalPool??pool]},{...EMPTY_SNAPSHOT,pools:[candidate]},{...EMPTY_SNAPSHOT,pools:[current]});
               if(!merged.snapshot.pools.length||merged.conflicts){setError({key:"Este registro foi alterado em outra sessão. Reabra a edição para continuar."});return;}
               candidate=merged.snapshot.pools[0];
             }
-            dispatch(savePool(candidate));
+            dispatch(applyExisting&&pool?savePoolAndApplyCurrentAllocation(candidate):savePool(candidate));
             if(account&&!await account.flush())throw Error("sync");
             const current=store.getState().vault.pools.entities[id];
-            if(!current)throw Error("removed");
+            if(!current||candidate.participants.some(p=>!current.participants.some(m=>m.id===p.id&&m.name===p.name&&m.contributionPaid===p.contributionPaid&&m.shares===p.shares&&m.contributionWeight===p.contributionWeight))||originalPool?.participants.some(p=>!candidate.participants.some(m=>m.id===p.id)&&current.participants.some(m=>m.id===p.id)))throw Error("removed");
             if(!await inviteAfterSave(account?.flush,[{kind:"pool",id}],people.filter(p=>current.participants.some(m=>m.id===p.id)).map(p=>({...p,paid:current.participants.find(m=>m.id===p.id)?.contributionPaid??false}))))throw Error("invite");
             onSaved(id);close();
           }catch{setError({key:"Não foi possível concluir. Confira os dados e tente novamente."});}finally{setBusy(false);}
         }}
       >
-        <p>
-          {t("label3")}
-        </p>
-        <label>
+        {participantsOnly?<h3>{pool?.name}</h3>:<><p>{t("label3")}</p><label>
           {t("label4")}
           <input
             required
@@ -114,7 +118,7 @@ export default function PoolForm({
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
-        </label>
+        </label></>}
         <label>{t("contributionMode")}
           <Select value={contributionMode} onChange={e=>{setContributionMode(e.target.value as DivisionMode);setError(null);}}>
             <option value="equal_split">{t("equalCosts")}</option>
@@ -130,23 +134,24 @@ export default function PoolForm({
           <input required type="number" min="1" max="1000000" step="1" inputMode="numeric" placeholder={t("label7")} value={shares} onChange={e=>setShares(e.target.value)}/>
           <small>{t("label8")}</small>
         </label>}
-        <ParticipantForm people={people} onChange={setPeople} selectedIds={participants.map(p=>p.id)} showPayment={false}
-          summary={<span className={"status "+(shareBased&&(!shares||total>Number(shares))?"pending":"")}>{shareBased?t("shareCount",{total,shares:shares||"—"}):t("memberCount",{count:participants.length})}</span>}
-          onToggle={(f,checked)=>{
-            if(checked){add(f.id,f.nickname);setPeople(old=>[...old.filter(p=>p.id!==f.id),f]);}else remove(f.id);
-          }}
-          beforeList={ownerId&&<div className="participant-editor friend-select"><label className="check-label"><input type="checkbox" checked={participants.some(p=>p.id===ownerId)} onChange={e=>e.target.checked?add(ownerId,ownerName):remove(ownerId)}/><span className="friends-info">{t("includeOrganizer")}</span></label>{participants.find(p=>p.id===ownerId)&&<div className="selected-member-fields">{details(participants.find(p=>p.id===ownerId)!)}</div>}</div>}
-          selectedContent={memberId=>{const p=participants.find(m=>m.id===memberId);return p?details(p):null;}}
-          unlistedContent={friendIds=>participants.filter(p=>p.id!==ownerId&&!friendIds.includes(p.id)).map(p=><div className="participant-editor" key={p.id}>
-            <div className="spread">
-              {isManualParticipant(p)?<span className="status">{t("manualBadge")}</span>:<b>{p.name}</b>}
-              <button type="button" className="icon-btn" disabled={busy} aria-label={t("label11")+(p.name||t("manualBadge"))} onClick={()=>remove(p.id)}><Trash2 size={17}/></button>
-            </div>
-            {isManualParticipant(p)&&<label>{t("label12")}<input required maxLength={100} autoFocus={p.id===newManualId} value={p.name} disabled={busy} placeholder={t("label13")} onChange={e=>update(p.id,{name:e.target.value})}/></label>}
-            {details(p)}
+        <div className="spread"><h3>{common("Participantes")}</h3><span className={"status "+(shareBased&&(!shares||total>Number(shares))?"pending":"")}>{shareBased?t("shareCount",{total,shares:shares||"—"}):t("memberCount",{count:participants.length})}</span></div>
+        <section className="form participant-category">
+          <div><h3>{common("Pessoas sem conta")}</h3><small>{t("manualHint")}</small></div>
+          <div className="manual-participant-add"><button type="button" className="secondary wide" disabled={busy||participants.length>=500} onClick={addManual}><UserRoundPlus size={18}/>{t("addManual")}</button></div>
+          {participants.filter(isManualParticipant).map(p=><div className="participant-editor form" key={p.id}>
+            <div className="spread"><span className="status">{t("manualBadge")}</span><button type="button" className="icon-btn" disabled={busy} aria-label={t("label11")+(p.name||t("manualBadge"))} onClick={()=>remove(p.id)}><Trash2 size={17}/></button></div>
+            <label>{t("label12")}<input required maxLength={100} autoFocus={p.id===newManualId} value={p.name} disabled={busy} placeholder={t("label13")} onChange={e=>update(p.id,{name:e.target.value})}/></label>{details(p)}
           </div>)}
-          afterList={<div className="manual-participant-add"><button type="button" className="secondary wide" disabled={busy||participants.length>=500} onClick={addManual}><UserRoundPlus size={18}/>{t("addManual")}</button><small>{t("manualHint")}</small></div>}
-        />
+        </section>
+        <section className="form participant-category">
+        <ParticipantForm title={common("Amigos da sua lista")} people={people} onChange={setPeople} selectedIds={participants.map(p=>p.id)} showPayment={false}
+          onToggle={(f,checked)=>{if(checked){add(f.id,f.nickname);setPeople(old=>[...old.filter(p=>p.id!==f.id),f]);}else remove(f.id);}}
+          beforeList={<><small>{common("Amigos selecionados recebem um convite para acessar o bolão.")}</small>{ownerId&&<div className="participant-editor friend-select"><label className="check-label"><input type="checkbox" checked={participants.some(p=>p.id===ownerId)} onChange={e=>e.target.checked?add(ownerId,ownerName):remove(ownerId)}/><span className="friends-info">{t("includeOrganizer")}</span></label>{participants.find(p=>p.id===ownerId)&&<div className="selected-member-fields">{details(participants.find(p=>p.id===ownerId)!)}</div>}</div>}</>}
+          selectedContent={memberId=>{const p=participants.find(m=>m.id===memberId);return p?details(p):null;}}
+          unlistedContent={friendIds=>participants.filter(p=>!isManualParticipant(p)&&p.id!==ownerId&&!friendIds.includes(p.id)).map(p=><div className="participant-editor" key={p.id}><div className="spread"><b>{p.name}</b><button type="button" className="icon-btn" disabled={busy} aria-label={t("label11")+p.name} onClick={()=>remove(p.id)}><Trash2 size={17}/></button></div>{details(p)}</div>)}
+        /></section>
+        {hasLinkedGames&&<label className="check-label"><input type="checkbox" checked={applyExisting} disabled={busy} onChange={e=>setApplyExisting(e.target.checked)}/>{common("Recalcular o rateio dos jogos já vinculados")}</label>}
+        {!participantsOnly&&<>
         <label>
           {t("label17")}
           <textarea
@@ -158,14 +163,15 @@ export default function PoolForm({
           />
         </label>
         <label>{t("agreement")}<textarea rows={4} maxLength={5000} value={agreement} onChange={e=>setAgreement(e.target.value)}/></label>
-        {pool&&<small>{t("historyHint")}</small>}
+        </>}
+        {pool&&<small>{applyExisting?common("O rateio de todos os jogos do bolão será recalculado; os pagamentos registrados serão preservados."):t("historyHint")}</small>}
         {error && (
           <p role="alert" className="error">
             {formatMessage(error)}
           </p>
         )}
         <ActionButton type="submit" className="primary wide" busy={busy}>
-          {t("label19")}
+          {participantsOnly?common("Salvar participantes"):t("label19")}
         </ActionButton>
       </form>
     </Modal>
