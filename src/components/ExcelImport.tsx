@@ -11,7 +11,7 @@ import { Select, DateField } from "./Pickers";
 import { useAppDispatch, useAppSelector } from "../app/hooks";
 import { poolSelectors, importSnapshot, gameSelectors } from "../features/vault";
 import { modes, modeKeys, money, key, displayMode, type Mode } from "../domain/lotteries";
-import { poolSchema, type Participant } from "../domain/pools";
+import { divisionFields,poolSchema, type Participant } from "../domain/pools";
 import { downloadTemplate, readExcel, completeExcelRow, parseAmount, type ExcelRow, type ExcelDraft } from "../services/excelImport";
 import { gameSignature } from "../domain/importIdentity";
 import { archiveFile,fileFingerprint } from "../services/localVault";
@@ -65,8 +65,8 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
   const [costType,setCostType]=useState("unit");
   const [name,setName]=useState("");
   const [people,setPeople]=useState<Participant[]>([]);
-  const [equalShares,setEqualShares]=useState(true);
-  const [contributionMode,setContributionMode]=useState<"equal"|"shares"|"custom">("equal");
+  
+  const [contributionMode,setContributionMode]=useState<"equal_split"|"shares"|"custom_split">("equal_split");
   const [contributions,setContributions]=useState<Record<string,string>>({});
   const [page,setPage]=useState(1);
   const [editing,setEditing]=useState<string|null>(null);
@@ -92,14 +92,14 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
   });
   const selected=calculated.filter(r=>r.game&&!excluded.includes(r.id));
   const invalid=calculated.filter(r=>!r.game&&!excluded.includes(r.id));
-  const participants=people.map(p=>({...p,shares:equalShares?1:p.shares,contributionWeight:contributionMode==="custom"?Math.round((parseAmount(contributions[p.id])??0)*100):undefined}));
-  const parsedPool=poolSchema.safeParse({id:"preview",name,totalShares:participants.reduce((s,p)=>s+p.shares,0),participants,note:"",createdAt:new Date().toISOString(),contributionMode});
+  const participants=people.map(p=>({...p,shares:contributionMode==="shares"?p.shares:1,contributionWeight:contributionMode==="custom_split"?Math.round((parseAmount(contributions[p.id])??0)*100):undefined}));
+  const parsedPool=poolSchema.safeParse({id:"preview",name,...divisionFields(contributionMode,participants.reduce((s,p)=>s+p.shares,0),participants),note:"",createdAt:new Date().toISOString()});
   const signatures=selected.map(r=>gameSignature(r.game!));
   const currentSignatures=new Set(games.map(gameSignature));
   const duplicateCount=signatures.length-new Set(signatures).size+new Set(signatures.filter(s=>currentSignatures.has(s))).size;
   const total=selected.reduce((s,r)=>s+Math.round(r.game!.cost*100),0)/100;
   const customTotal=participants.reduce((s,p)=>s+(p.contributionWeight??0),0);
-  const customInvalid=contributionMode==="custom"&&(customTotal!==Math.round(total*100)||customTotal<=0||participants.some(p=>parseAmount(contributions[p.id])===undefined));
+  const customInvalid=contributionMode==="custom_split"&&(customTotal!==Math.round(total*100)||customTotal<=0||participants.some(p=>parseAmount(contributions[p.id])===undefined));
   const maxPage=Math.max(1,Math.ceil(rows.length/12)), current=Math.min(page,maxPage);
   const updateDraft=(id:string,patch:Partial<ExcelDraft>)=>setRows(old=>old.map(r=>r.id===id&&r.draft?{...r,draft:{...r.draft,...patch}}:r));
   const updatePerson=(id:string,patch:Partial<Participant>)=>setPeople(old=>old.map(p=>p.id===id?{...p,...patch}:p));
@@ -116,7 +116,7 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
         void run(async()=>{const seen=new Set(allowReimport?[]:games.flatMap(g=>g.sourceFingerprint?[g.sourceFingerprint]:[]));const unique:File[]=[];fileMap.current.clear();let duplicates=0;
           for(const file of files){if(file.size>10*1024*1024){unique.push(file);continue;}const fp=await fileFingerprint(file);if(seen.has(fp)){duplicates++;continue;}seen.add(fp);fileMap.current.set(fp,file);unique.push(file);}
           setFileDuplicates(duplicates);
-          const batch=unique.length?await readExcel(unique):{rows:[],participants:[],name:""};setRows(batch.rows);setExcluded([]);setPage(1);setEditing(null);setName(batch.name);setPeople(batch.participants.map(newPerson));setContributionMode("equal");setContributions({});setEqualShares(true);setCost("");setCostType("unit");setPurchaseDate("");setManualDate("");
+          const batch=unique.length?await readExcel(unique):{rows:[],participants:[],name:""};setRows(batch.rows);setExcluded([]);setPage(1);setEditing(null);setName(batch.name);setPeople(batch.participants.map(newPerson));setContributionMode("equal_split");setContributions({});setCost("");setCostType("unit");setPurchaseDate("");setManualDate("");
           const modesFound=[...new Set(batch.rows.flatMap(r=>(r.draft?.mode??r.suggestedMode)?[r.draft?.mode??r.suggestedMode!]:[]))], contests=[...new Set(batch.rows.flatMap(r=>(r.draft?.contest??r.suggestedContest)?[r.draft?.contest??r.suggestedContest!]:[]))];
           setMode(modesFound.length===1?(contests.length===1&&modesFound[0]==="megasena"?displayMode(modesFound[0],contests[0]):modesFound[0]):"");setContest(contests.length===1?contests[0]:0);
           setPool(initialPoolId??(createPool||batch.participants.length?NEW_POOL:""));
@@ -146,17 +146,16 @@ export default function ExcelImport({ close, initialPoolId, createPool = false }
           <h3>{t("newPool")}</h3>
           <label>{t("poolName")}<input maxLength={120} value={name} onChange={e=>setName(e.target.value)}/></label>
           <small>{t("participantsHint")}</small>
-          <label className="check-label"><input type="checkbox" checked={equalShares} onChange={e=>setEqualShares(e.target.checked)}/>{t("equalShares")}</label>
-          <label>{t("contributionMode")}<Select value={contributionMode} onChange={e=>setContributionMode(e.target.value as typeof contributionMode)}><option value="equal">{t("equalCosts")}</option><option value="shares">{t("byShares")}</option><option value="custom">{t("customCosts")}</option></Select></label>
-          {contributionMode==="shares"&&<small>{t("proportionalCosts")}</small>}
+          <label>{t("contributionMode")}<Select value={contributionMode} onChange={e=>setContributionMode(e.target.value as typeof contributionMode)}><option value="equal_split">{t("equalCosts")}</option><option value="shares">{t("byShares")}</option><option value="custom_split">{t("customCosts")}</option></Select></label>
+          <small>{t(contributionMode==="shares"?"proportionalCosts":contributionMode==="equal_split"?"equalSplitHint":"customSplitHint")}</small>
           {people.map((p,i)=><div className="participant-editor" key={p.id}>
             <div className="participant-fields"><label>{t("participant")} {i+1}<input maxLength={100} value={p.name} onChange={e=>updatePerson(p.id,{name:e.target.value})}/></label>
-              {!equalShares&&<label>{t("shares")}<input type="number" min="1" step="1" value={p.shares||""} onChange={e=>updatePerson(p.id,{shares:Number(e.target.value)})}/></label>}
-            </div>{contributionMode==="custom"&&<label>{t("participantCost")}<input inputMode="decimal" value={contributions[p.id]??""} onChange={e=>setContributions(old=>({...old,[p.id]:e.target.value}))}/></label>}<button className="text-btn" type="button" onClick={()=>setPeople(old=>old.filter(x=>x.id!==p.id))}>{t("remove")}</button>
+              {contributionMode==="shares"&&<label>{t("shares")}<input type="number" min="1" step="1" value={p.shares||""} onChange={e=>updatePerson(p.id,{shares:Number(e.target.value)})}/></label>}
+            </div>{contributionMode==="custom_split"&&<label>{t("participantCost")}<input inputMode="decimal" value={contributions[p.id]??""} onChange={e=>setContributions(old=>({...old,[p.id]:e.target.value}))}/></label>}<button className="text-btn" type="button" onClick={()=>setPeople(old=>old.filter(x=>x.id!==p.id))}>{t("remove")}</button>
           </div>)}
           <button type="button" className="secondary" disabled={people.length>=500} onClick={()=>setPeople(old=>[...old,newPerson()])}>{t("addParticipant")}</button>
-          <small>{t("shareSummary",{count:participants.reduce((s,p)=>s+p.shares,0)})}</small>
-          {contributionMode==="custom"&&<small className={customInvalid?"error":""}>{t("contributionTotal",{entered:money(customTotal/100),total:money(total)})}</small>}
+          <small>{contributionMode==="shares"?t("shareSummary",{count:participants.reduce((s,p)=>s+p.shares,0)}):t("memberCount",{count:participants.length})}</small>
+          {contributionMode==="custom_split"&&<small className={customInvalid?"error":""}>{t("contributionTotal",{entered:money(customTotal/100),total:money(total)})}</small>}
         </section>}
         <p>{t("summary",{selected:selected.length,invalid:invalid.length})} · {money(total)}</p>
         {invalid.length>0&&<p className="notice">{t("reviewHint")}</p>}

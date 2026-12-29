@@ -1,0 +1,30 @@
+import {describe,it,expect,vi} from "vitest";
+import {renderToStaticMarkup} from "react-dom/server";
+import {Provider} from "react-redux";
+import i18n from "../i18n";
+import {store} from "../app/store";
+import type {Pool} from "../domain/pools";
+import PoolForm from "./PoolForm";
+vi.mock("./Modal/Modal",()=>({default:({children}:{children:React.ReactNode})=><div>{children}</div>}));
+const base:Pool={id:"pool",name:"Grupo",totalShares:10,participants:[{id:"member",name:"Amigo",shares:1,contributionPaid:false,contributionWeight:1000}],note:"",createdAt:"2026-12-28"};
+describe("campos específicos da divisão do bolão",()=>{
+ const html=(pool?:Pool)=>renderToStaticMarkup(<Provider store={store}><PoolForm pool={pool} close={()=>{}} onSaved={()=>{}}/></Provider>);
+ it("não pede cotas no novo bolão e usa um único título de participantes",async()=>{
+  await i18n.changeLanguage("pt-BR");
+  const markup=html();
+  expect(markup).toContain("Igual por participante");
+  expect(markup).not.toContain("Total de cotas do comprovante");
+  expect(markup.match(/>Participantes<\/h3>/g)).toHaveLength(1);
+ });
+ it("apresenta somente cotas no modo proporcional",()=>{
+  const markup=html({...base,contributionMode:"shares"});
+  expect(markup).toContain("Total de cotas do comprovante");
+  expect(markup).not.toContain("Valor de referência (R$)");
+ });
+ it("apresenta somente valores no modo personalizado",()=>{
+  const markup=html({...base,contributionMode:"custom_split"});
+  expect(markup).toContain("Valor de referência (R$)");
+  expect(markup).not.toContain("Total de cotas do comprovante");
+  expect(markup).toContain("Pagamento confirmado");
+ });
+});

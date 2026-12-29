@@ -30,7 +30,9 @@ import {
   deletePool,
   savePool,
 } from "../features/vault";
-import { summarizePool, type Pool } from "../domain/pools";
+import { divisionPercent,summarizePool, type Pool } from "../domain/pools";
+import {divisionLabel,usesShares} from "../domain/poolDivision";
+import "./poolDivision.css";
 import { key, money, translateAssessmentDetail, type Game } from "../domain/lotteries";
 import { formatDate } from "../domain/contests";
 import { lotteryApi } from "../services/lotteryApi";
@@ -79,6 +81,8 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,o
   const [message, setMessage] = useState<{key:string;count:number}[]>([]);
   const pool = selected ? v.pools.entities[selected] : undefined;
   const stats = pool ? summarizePool(pool, games, v.draws) : undefined;
+  const shareBased=usesShares(pool?.contributionMode);
+  const roster=stats?.historicalParticipants??[];
   const filtered = pools.filter(
     (p) =>
       p.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -123,7 +127,7 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,o
           <div className="page-head">
             <div>
               <h1>{t("Meus bolões")}</h1>
-              <p>{t("Comprovantes em grupo, participantes e rateio por cota.")}</p>
+              <p>{t("Comprovantes em grupo, participantes e divisão de valores.")}</p>
             </div>
             <button className="primary" onClick={() => setEdit(true)}>
               <Plus size={19} />{" "}{t("Registrar bolão")}
@@ -214,7 +218,7 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,o
                       {t("{{count}} participante(s) · {{games}} jogo(s)",{count:p.participants.length,games:a.linked.length})}
                     </p>
                     {!!p.participants.length&&<small className="pool-member-summary">{p.participants.map(m=>m.name).join(" · ")}</small>}
-                    <div className="pool-progress">
+                    {usesShares(p.contributionMode)?<><div className="pool-progress">
                       <span
                         style={{
                           width: (100 * a.assigned) / p.totalShares + "%",
@@ -223,7 +227,7 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,o
                     </div>
                     <small>
                       {t("{{assigned}} de {{total}} cotas registradas",{assigned:a.assigned,total:p.totalShares})}
-                    </small>
+                    </small></>:<small>{t(divisionLabel(p.contributionMode))}</small>}
                     <div className="pool-card-bottom">
                       <span>
                         <small>{t("Prêmios conhecidos")}</small>
@@ -248,7 +252,7 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,o
               <p>
                 {pools.length
                   ? t("Experimente outra busca.")
-                  : t("Registre um comprovante coletivo que você já possui e organize as cotas dos participantes.")}
+                  : t("Registre um comprovante coletivo que você já possui e organize o rateio dos participantes.")}
               </p>
               {!pools.length && (
                 <button className="secondary" onClick={() => setEdit(true)}>
@@ -276,7 +280,7 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,o
             <div>
               <h1>{pool.name}</h1>
               <p>
-                {t("{{count}} participante(s) · {{shares}} cotas no total",{count:pool.participants.length,shares:pool.totalShares})}
+                {shareBased?t("{{count}} participante(s) · {{shares}} cotas no total",{count:pool.participants.length,shares:pool.totalShares}):t("{{count}} participante(s)",{count:pool.participants.length})+" · "+t(divisionLabel(pool.contributionMode))}
               </p>
             </div>
             <div className="pool-actions">
@@ -322,15 +326,15 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,o
             </article>
             <article className="stat">
               <div className="spread">
-                <span>{t("Cotas registradas")}</span>
+                <span>{t(shareBased?"Cotas registradas":"Participantes")}</span>
                 <span className="stat-icon">
                   <Users size={19} />
                 </span>
               </div>
               <strong>
-                {stats.assigned}/{pool.totalShares}
+                {shareBased?stats.assigned+"/"+pool.totalShares:pool.participants.length}
               </strong>
-              <small>{t("{{count}} não atribuída(s)",{count:stats.unassignedShares})}</small>
+              <small>{shareBased?t("{{count}} não atribuída(s)",{count:stats.unassignedShares}):t(divisionLabel(pool.contributionMode))}</small>
             </article>
           </div>
           <div className="panel pool-participants">
@@ -338,7 +342,7 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,o
               <div>
                 <h2>{t("Participantes e rateio")}</h2>
                 <p className="muted">
-                  {t("Distribuição proporcional ao total de cotas.")}
+                  {t(divisionLabel(pool.contributionMode))}
                 </p>
               </div>
               <button className="secondary" onClick={() => setEdit(pool)}>
@@ -358,27 +362,27 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,o
               </div>
             )}
             {memberError&&<p className="notice warning">{t("Não foi possível concluir. Confira os dados e tente novamente.")}</p>}
-            {pool.participants.length > 0 ? (
+            {roster.length > 0 || stats.contribution.unassigned>0 || stats.payout.unassigned>0 || stats.unassignedShares>0 ? (
               <div className="participant-table">
                 <div className="participant-table-header">
                   <span>{t("Participante")}</span>
-                  <span>{t("Cotas")}</span>
+                  <span>{t(shareBased?"Cotas":"Percentual")}</span>
                   <span>{t("Contribuição calculada")}</span>
                   <span>
                     {stats.completed ? t("Prêmio calculado") : t("Prêmio conhecido")}
                   </span>
                 </div>
-                {pool.participants
+                {roster
                   .slice(
                     (Math.min(
                       participantPage,
-                      Math.max(1, Math.ceil(pool.participants.length / 10)),
+                      Math.max(1, Math.ceil(roster.length / 10)),
                     ) -
                       1) *
                       10,
                     Math.min(
                       participantPage,
-                      Math.max(1, Math.ceil(pool.participants.length / 10)),
+                      Math.max(1, Math.ceil(roster.length / 10)),
                     ) * 10,
                   )
                   .map((p) => (
@@ -390,19 +394,12 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,o
                         <span>
                           <b>{p.name}</b>
                           {(()=>{const email=memberships.friends.find(f=>f.id===p.id)?.email.toLowerCase();const invite=invitesFor(memberships.items,{kind:"pool",id:pool.id}).find(i=>i.recipient_email.toLowerCase()===email);return <MemberStatus paid={p.contributionPaid} status={invite?.status}/>;})()}
-                          <PaymentSwitch checked={p.contributionPaid} disabled={memberBusy} label={t("Pagamento confirmado")} onChange={paid=>void changeMembers(p.id,paid)}/>
-                          <button type="button" className="text-btn friend-remove" disabled={memberBusy} onClick={()=>{setMemberRemove(p.id);setMemberError(false);}}><Trash2 size={14}/>{t("Remover participante")}</button>
+                          {pool.participants.some(m=>m.id===p.id)?<><PaymentSwitch checked={p.contributionPaid} disabled={memberBusy} label={t("Pagamento confirmado")} onChange={paid=>void changeMembers(p.id,paid)}/>
+                          <button type="button" className="text-btn friend-remove" disabled={memberBusy} onClick={()=>{setMemberRemove(p.id);setMemberError(false);}}><Trash2 size={14}/>{t("Remover participante")}</button></>:<small>{t("Participação histórica")}</small>}
                         </span>
                       </div>
-                      <span data-label={t("Cotas")}>
-                        {p.shares}
-                        <small>
-                          {((p.shares / pool.totalShares) * 100).toLocaleString(
-                            i18n.resolvedLanguage,
-                            { maximumFractionDigits: 2 },
-                          )}
-                          %
-                        </small>
+                      <span data-label={t(shareBased?"Cotas":"Percentual")}>
+                        {pool.participants.some(m=>m.id===p.id)?<>{shareBased&&p.shares}<small>{divisionPercent(pool,p).toLocaleString(i18n.resolvedLanguage,{maximumFractionDigits:2})}%</small></>:"—"}
                       </span>
                       <span data-label={t("Contribuição")}>
                         {cash(stats.contribution.byParticipant[p.id] ?? 0)}
@@ -412,10 +409,10 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,o
                       </strong>
                     </div>
                   ))}
-                {stats.unassignedShares > 0 && (
+                {(stats.unassignedShares>0||stats.contribution.unassigned>0||stats.payout.unassigned>0) && (
                   <div className="participant-table-row unassigned-row">
                     <div>{t("Não atribuídas")}</div>
-                    <span data-label={t("Cotas")}>{stats.unassignedShares}</span>
+                    <span data-label={t(shareBased?"Cotas":"Percentual")}>{shareBased&&stats.unassignedShares?stats.unassignedShares:"—"}</span>
                     <span data-label={t("Contribuição")}>
                       {cash(stats.contribution.unassigned)}
                     </span>
@@ -429,16 +426,16 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onShare,o
               <div className="empty">
                 <Users size={26} />
                 <p>
-                  {t("Nenhum participante. Adicione os nomes e as cotas do comprovante.")}
+                  {t("Nenhum participante. Adicione as pessoas que fazem parte do bolão.")}
                 </p>
               </div>
             )}
             <Pagination
               page={Math.min(
                 participantPage,
-                Math.max(1, Math.ceil(pool.participants.length / 10)),
+                Math.max(1, Math.ceil(roster.length / 10)),
               )}
-              total={pool.participants.length}
+              total={roster.length}
               size={10}
               onChange={setParticipantPage}
             />

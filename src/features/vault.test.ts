@@ -98,6 +98,15 @@ describe("persistência de bolões", () => {
       store.dispatch(deleteGame(keep.id));
     }
   });
+  it("persiste a divisão antiga no comprovante quando o modo do bolão muda",async()=>{
+    const original={...p,contributionMode:"equal_split" as const,totalShares:1};
+    store.dispatch(savePool(original));
+    store.dispatch(saveGame({...game,poolId:p.id}));
+    store.dispatch(savePool({...original,contributionMode:"custom_split",participants:[{...p.participants[0],contributionWeight:100}]}));
+    const snap=await savedSnapshot();
+    expect(snap.games[0].poolAllocation?.contributionMode).toBe("equal_split");
+    expect(snap.pools[0].contributionMode).toBe("custom_split");
+  });
   it("excluir bolão desvincula, mas não apaga comprovante", async () => {
     store.dispatch(savePool(p));
     store.dispatch(saveGame({ ...game, poolId: p.id }));

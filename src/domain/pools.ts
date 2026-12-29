@@ -1,5 +1,6 @@
 import { translate } from "../i18n/format";
 import { z } from "zod";
+import {divisionModes,usesShares,isCustom,type DivisionMode} from "./poolDivision";
 import { assess, key, type Draw, type Game } from "./lotteries";
 
 const sharesSchema = z.number().int().positive().max(1000000);
@@ -15,7 +16,7 @@ export const poolSchema = z
     id: z.string().min(1),
     name: z.string().trim().min(1).max(120),
     totalShares: sharesSchema,
-    contributionMode: z.enum(["shares","equal","custom"]).optional(),
+    contributionMode: z.enum(divisionModes).optional(),
     participants: z.array(participantSchema).max(500),
     note: z.string().max(1000),
     agreement: z.string().max(5000).optional(),
@@ -23,7 +24,7 @@ export const poolSchema = z
     createdAt: z.string(),
   })
   .superRefine((pool, ctx) => {
-    if (pool.participants.reduce((s, p) => s + p.shares, 0) > pool.totalShares)
+    if (usesShares(pool.contributionMode) && pool.participants.reduce((s, p) => s + p.shares, 0) > pool.totalShares)
       ctx.addIssue({
         code: "custom",
         path: ["participants"],
@@ -41,6 +42,22 @@ export const poolSchema = z
   });
 export type Participant = z.infer<typeof participantSchema>;
 export type Pool = z.infer<typeof poolSchema>;
+
+// The numeric share fields remain in the persisted contract for older backups
+// and invitation RPCs. In non-share modes they are internal placeholders.
+export function divisionFields(mode:DivisionMode,totalShares:number,participants:Participant[]){
+ const normalized=participants.map(p=>({...p,shares:usesShares(mode)?p.shares:1,contributionWeight:isCustom(mode)?p.contributionWeight:undefined}));
+ return {contributionMode:mode,totalShares:usesShares(mode)?totalShares:Math.max(1,normalized.length),participants:normalized};
+}
+export function divisionPercent(pool:Pick<Pool,"totalShares"|"participants"|"contributionMode">,p:Participant){
+ const mode=pool.contributionMode;
+ if(mode==="equal_split")return pool.participants.length?100/pool.participants.length:0;
+ if(mode==="custom_split"){
+  const total=pool.participants.reduce((sum,m)=>sum+(m.contributionWeight??0),0);
+  return total?100*(p.contributionWeight??0)/total:0;
+ }
+ return 100*p.shares/pool.totalShares;
+}
 
 export const cents = (amount: number) => Math.round(amount * 100);
 export function allocateCents(
@@ -120,7 +137,8 @@ export function summarizePool(
       (result.status === "won" && result.prize === null),
   ).length;
   const completed = linked.length > 0 && open === 0;
-  const assigned = pool.participants.reduce((s, p) => s + p.shares, 0);
+  const shareBased=usesShares(pool.contributionMode);
+  const assigned = shareBased?pool.participants.reduce((s,p)=>s+p.shares,0):pool.participants.length;
   const groups=new Map<string,{allocation:NonNullable<Game["poolAllocation"]>;cost:number;prize:number}>();
   for(const {game,result} of assessments){
     const allocation=game.poolAllocation??{totalShares:pool.totalShares,participants:pool.participants,contributionMode:pool.contributionMode};
@@ -144,6 +162,13 @@ export function summarizePool(
     const allAssigned=p.reduce((sum,m)=>sum+m.shares,0)===s;
     const weights=p.map(m=>({...m,shares:m.contributionWeight??0})).filter(m=>m.shares>0);
     const weightTotal=weights.reduce((sum,m)=>sum+m.shares,0);
+    if(allocation.contributionMode==="equal_split"||allocation.contributionMode==="custom_split"){
+      const weighted=allocation.contributionMode==="equal_split"?p.map(m=>({...m,shares:1})):weights;
+      const divisor=weighted.reduce((sum,m)=>sum+m.shares,0);
+      const split=(amount:number)=>divisor?allocateCents(amount,divisor,weighted):{byParticipant:{},unassigned:amount};
+      merge(payout,split(prize));merge(contribution,split(cost));
+      continue;
+    }
     merge(payout,allocateCents(prize,s,p));
     merge(contribution,allocation.contributionMode==="custom"&&allAssigned&&weightTotal>0
       ?allocateCents(cost,weightTotal,weights)
@@ -151,5 +176,5 @@ export function summarizePool(
       ?allocateCents(cost,p.length,p.map(m=>({...m,shares:1})))
       :allocateCents(cost,s,p));
   }
-  return {linked,assessments,totalCost,knownPrize,open,completed,assigned,unassignedShares:pool.totalShares-assigned,payout,contribution,historicalParticipants:[...historical.values()]};
+  return {linked,assessments,totalCost,knownPrize,open,completed,assigned,unassignedShares:shareBased?pool.totalShares-assigned:0,payout,contribution,historicalParticipants:[...historical.values()]};
 }

@@ -402,5 +402,16 @@
   "Jogos a conferir": "Juegos por revisar",
   "Nenhuma pendência encontrada.": "No se encontraron pendientes.",
   "Não foi possível atualizar os resultados. Exibindo os registros disponíveis.": "No se pudieron actualizar los resultados. Se muestran los registros disponibles.",
-  "Conferência concluída. Verifique os itens abaixo.": "Revisión completada. Consulta los elementos a continuación."
+  "Conferência concluída. Verifique os itens abaixo.": "Revisión completada. Consulta los elementos a continuación.",
+  "Igual por participante": "Igual por participante",
+  "Valores personalizados": "Importes personalizados",
+  "Proporcional às cotas": "Proporcional a las cuotas",
+  "Contribuição igual · prêmio por cotas": "Aportación igual · premio por cuotas",
+  "Contribuição personalizada · prêmio por cotas": "Aportación personalizada · premio por cuotas",
+  "Comprovantes em grupo, participantes e divisão de valores.": "Comprobantes en grupo, participantes y reparto de valores.",
+  "Registre um comprovante coletivo que você já possui e organize o rateio dos participantes.": "Registra un comprobante colectivo que ya tienes y organiza el reparto.",
+  "{{count}} participante(s)": "{{count}} participante(s)",
+  "Percentual": "Porcentaje",
+  "Participação histórica": "Participación histórica",
+  "Nenhum participante. Adicione as pessoas que fazem parte do bolão.": "Sin participantes. Añade a las personas que forman el grupo."
 }

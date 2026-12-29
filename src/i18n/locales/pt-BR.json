@@ -402,5 +402,16 @@
   "Jogos a conferir": "Jogos a conferir",
   "Nenhuma pendência encontrada.": "Nenhuma pendência encontrada.",
   "Não foi possível atualizar os resultados. Exibindo os registros disponíveis.": "Não foi possível atualizar os resultados. Exibindo os registros disponíveis.",
-  "Conferência concluída. Verifique os itens abaixo.": "Conferência concluída. Verifique os itens abaixo."
+  "Conferência concluída. Verifique os itens abaixo.": "Conferência concluída. Verifique os itens abaixo.",
+  "Igual por participante": "Igual por participante",
+  "Valores personalizados": "Valores personalizados",
+  "Proporcional às cotas": "Proporcional às cotas",
+  "Contribuição igual · prêmio por cotas": "Contribuição igual · prêmio por cotas",
+  "Contribuição personalizada · prêmio por cotas": "Contribuição personalizada · prêmio por cotas",
+  "Comprovantes em grupo, participantes e divisão de valores.": "Comprovantes em grupo, participantes e divisão de valores.",
+  "Registre um comprovante coletivo que você já possui e organize o rateio dos participantes.": "Registre um comprovante coletivo que você já possui e organize o rateio dos participantes.",
+  "{{count}} participante(s)": "{{count}} participante(s)",
+  "Percentual": "Percentual",
+  "Participação histórica": "Participação histórica",
+  "Nenhum participante. Adicione as pessoas que fazem parte do bolão.": "Nenhum participante. Adicione as pessoas que fazem parte do bolão."
 }

@@ -39,5 +39,6 @@
   "date": "Data",
   "kind": "Tipo",
   "ledger": "Movimentações",
-  "payout": "Prêmio repassado"
+  "payout": "Prêmio repassado",
+  "division": "Forma de divisão"
 }

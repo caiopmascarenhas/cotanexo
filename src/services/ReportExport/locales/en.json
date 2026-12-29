@@ -39,5 +39,6 @@
   "date": "Date",
   "kind": "Type",
   "ledger": "Transactions",
-  "payout": "Prize distributed"
+  "payout": "Prize distributed",
+  "division": "Split method"
 }

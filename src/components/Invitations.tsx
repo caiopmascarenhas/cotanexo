@@ -10,6 +10,7 @@ import {useAccount} from "./AccountWorkspace";
 import {actInvite,listInvites,sendInvite,sharedItem,type Invite,type Target,type SharedItem} from "../services/invitations";
 import {downloadBlob} from "../services/localVault";
 import {formatDate} from "../domain/contests";
+import {divisionLabel} from "../domain/poolDivision";
 const outcomes:Record<string,string>={sent:"Convite enviado.",not_found:"Não encontramos uma conta confirmada com este e-mail.",already:"Já existe um convite ativo.",self:"Você não pode convidar a si mesmo.",rate_limit:"Limite de convites atingido. Tente novamente mais tarde.",missing_item:"O registro não está sincronizado.",not_friend:"Somente amigos aceitos podem receber convites."};
 export default function Invitations({target,close}:{target?:Target;close:()=>void}){
  const {t}=useTranslation(),account=useAccount();
@@ -33,7 +34,8 @@ export default function Invitations({target,close}:{target?:Target;close:()=>voi
  {message&&<p role="status" className="notice" style={{whiteSpace:"pre-line"}}>{message}</p>}
  {confirm&&<div className="invite-card"><p>{t("Remover acesso? O convidado não poderá mais consultar ou baixar o registro pelo aplicativo. Cópias já baixadas não podem ser apagadas.")}</p><div className="invite-actions"><button className="secondary" onClick={()=>setConfirm(null)}>{t("Cancelar")}</button><ActionButton className="danger" busy={busy===confirm.id+":revoke"} disabled={!!busy} onClick={()=>void act(confirm,"revoke")}>{t("Remover acesso")}</ActionButton></div></div>}
  {detail&&<div className="invite-card"><div className="spread"><h3>{detail.item.label}</h3><button className="text-btn" onClick={()=>setDetail(null)}>{t("Fechar")}</button></div>
- {detail.item.totalShares!==null&&<p>{t("Cotas")}: {detail.item.totalShares}</p>}
+ {detail.item.kind==="pool"&&detail.item.contributionMode&&<p>{t(divisionLabel(detail.item.contributionMode))}</p>}
+ {detail.item.totalShares!=null&&<p>{t("Cotas")}: {detail.item.totalShares}</p>}
  {detail.item.games.map((g,i)=><div className="invite-card" key={i}><ModeTag mode={g.mode} contest={g.contest}/><b>{t("Concurso")} {g.contest}</b><small>{formatDate(g.drawDate||g.date)}</small><Balls mode={g.mode} numbers={g.numbers}/>{g.extra&&<small>{g.extra}</small>}</div>)}
  <ActionButton className="primary" busy={busy==="download"} disabled={!!busy} onClick={()=>void download()}><Download size={18}/>{t("Baixar jogos")}</ActionButton></div>}
  {busy?.endsWith(":view")&&<div className="invite-card" aria-busy="true"><div className="spread"><Skeleton width="55%" height={21}/><Skeleton width={60} height={36}/></div><GameCardSkeleton/><Skeleton height={44}/></div>}<div className="invite-list">{loading&&!shown.length?<>{[1,2,3].map(i=><article className="invite-card" key={i} aria-busy="true"><div className="spread"><Skeleton width="60%" height={17}/><Skeleton width={70} height={17}/></div><Skeleton width="85%" height={14}/><Skeleton width="55%" height={14}/><div className="invite-actions"><Skeleton height={42} width="43%"/><Skeleton height={42} width="43%"/></div></article>)}</>:<>{shown.length===0&&<p>{t("Nenhum convite.")}</p>}{shown.map(i=><article className={"invite-card"+(loading?" skeleton-mask":"")} key={i.id} inert={loading} aria-busy={loading}><div className="spread"><strong>{i.label}</strong></div><small>{i.owner_id===uid?(i.recipient_nickname?i.recipient_nickname+" · "+i.recipient_email:i.recipient_email):i.owner_email}</small><MemberStatus paid={i.paid} status={i.status}/>

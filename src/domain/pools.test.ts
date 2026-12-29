@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { allocateCents, poolSchema, summarizePool, type Pool } from "./pools";
+import { allocateCents, divisionFields, divisionPercent, poolSchema, summarizePool, type Pool } from "./pools";
 import type { Game, Draw } from "./lotteries";
 const a = { id: "a", name: "A", shares: 2, contributionPaid: false };
 const b = { id: "b", name: "B", shares: 1, contributionPaid: false };
@@ -92,4 +92,45 @@ describe("rateio de bolão", () => {
         "megasena:1": draw,
       }),
     ).toMatchObject({ linked: [], knownPrize: 0, completed: false }));
+});
+
+describe("divisão unificada do custo e do prêmio",()=>{
+ const draws={"megasena:1":draw};
+ it("divide igualmente sem usar cotas digitadas ou reservadas",()=>{
+  const equal={...pool,...divisionFields("equal_split",999,[a,b])};
+  expect(equal.totalShares).toBe(2);
+  expect(equal.participants.map(p=>p.shares)).toEqual([1,1]);
+  const s=summarizePool(equal,[game],draws);
+  expect(s.contribution.byParticipant).toEqual({a:600,b:600});
+  expect(s.payout.byParticipant).toEqual({a:5000,b:5000});
+  expect(s.unassignedShares).toBe(0);
+  expect(divisionPercent(equal,a)).toBe(50);
+ });
+ it("divide custo e prêmio pelos mesmos valores de referência",()=>{
+  const custom={...pool,...divisionFields("custom_split",0,[{...a,contributionWeight:400},{...b,contributionWeight:800}])};
+  expect(poolSchema.safeParse(custom).success).toBe(true);
+  const s=summarizePool(custom,[game],draws);
+  expect(s.contribution.byParticipant).toEqual({a:400,b:800});
+  expect(s.payout.byParticipant).toEqual({a:3333,b:6667});
+  expect(divisionPercent(custom,custom.participants[1])).toBeCloseTo(66.67,2);
+ });
+ it("não divide entre pessoas não registradas nem inventa participantes",()=>{
+  const empty={...pool,...divisionFields("equal_split",0,[])};
+  const s=summarizePool(empty,[game],draws);
+  expect(s.contribution).toEqual({byParticipant:{},unassigned:1200});
+  expect(s.payout).toEqual({byParticipant:{},unassigned:10000});
+ });
+ it("não perde históricos de outros formatos após alteração da divisão",()=>{
+  const historical={...game,poolAllocation:{totalShares:4,participants:[a,b]}};
+  const equal={...pool,...divisionFields("equal_split",0,[a,b])};
+  const s=summarizePool(equal,[historical,{...game,id:"new"}],draws);
+  expect(s.contribution).toEqual({byParticipant:{a:1200,b:900},unassigned:300});
+  expect(s.payout).toEqual({byParticipant:{a:10000,b:7500},unassigned:2500});
+ });
+ it("preserva o custo e o prêmio sem pesos positivos depois de uma remoção",()=>{
+  const custom={...pool,...divisionFields("custom_split",0,[{...a,contributionWeight:0}])};
+  const s=summarizePool(custom,[game],draws);
+  expect(s.contribution.unassigned).toBe(1200);
+  expect(s.payout.unassigned).toBe(10000);
+ });
 });

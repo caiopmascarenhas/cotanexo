@@ -6,13 +6,15 @@ import { formatMessage, type LocalizedMessage } from "../i18n/messages";
 import {useTranslation} from "react-i18next";
 import "../screens/Pools/Form/Form.i18n";
 import { useState } from "react";
-import { Trash2, Users } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Modal } from "./Shared";
 import { Select } from "./Pickers";
-import { poolSchema, type Pool, type Participant } from "../domain/pools";
+import { divisionFields,poolSchema, type Pool, type Participant } from "../domain/pools";
 import { useAppDispatch,useAppStore } from "../app/hooks";
 import {EMPTY_SNAPSHOT,mergeVault} from "../services/vaultMerge";
 import { savePool } from "../features/vault";
+import {usesShares,isCustom,type DivisionMode} from "../domain/poolDivision";
+import "./poolDivision.css";
 
 export default function PoolForm({
   pool,
@@ -32,18 +34,29 @@ export default function PoolForm({
   const [people,setPeople]=useState<Person[]>([]);
   const [name, setName] = useState(pool?.name ?? "");
   const [shares, setShares] = useState(String(pool?.totalShares ?? ""));
-  const [contributionMode,setContributionMode] = useState<"equal"|"shares"|"custom">(pool?.contributionMode??"shares");
+  const [contributionMode,setContributionMode] = useState<DivisionMode>(pool?(pool.contributionMode??"shares"):"equal_split");
   const [agreement,setAgreement]=useState(pool?.agreement??"");
   const [note, setNote] = useState(pool?.note ?? "");
   const [participants, setParticipants] = useState<Participant[]>(
     pool?.participants ?? [],
   );
   const [error, setError] = useState<LocalizedMessage | null>(null);
-  const total = participants.reduce((s, p) => s + p.shares, 0);
+  const shareBased=usesShares(contributionMode);
+  const custom=isCustom(contributionMode);
+  const total = participants.reduce((s,p)=>s+p.shares,0);
+  const ownerId=account?"owner:"+account.user.id:undefined;
+  const ownerName=String(account?.user.user_metadata?.nickname||account?.user.user_metadata?.name||account?.user.email||"").slice(0,100);
+  const remove=(id:string)=>{setParticipants(old=>old.filter(m=>m.id!==id));setPeople(old=>old.filter(p=>p.id!==id));};
+  const add=(id:string,name:string)=>setParticipants(old=>old.some(p=>p.id===id)?old:[...old,{id,name,shares:1,contributionPaid:false}]);
   const update = (id: string, patch: Partial<Participant>) =>
     setParticipants((ps) =>
       ps.map((p) => (p.id === id ? { ...p, ...patch } : p)),
     );
+  const details=(p:Participant)=><>
+    {shareBased&&<label>{t("label14")}<input required type="number" min="1" max="1000000" step="1" inputMode="numeric" value={p.shares||""} onChange={e=>update(p.id,{shares:Number(e.target.value)})}/></label>}
+    {custom&&<label>{t("weight")}<input required type="number" min="0" max="1000000000" step="0.01" inputMode="decimal" value={p.contributionWeight===undefined?"":p.contributionWeight/100} onChange={e=>update(p.id,{contributionWeight:e.target.value===""?undefined:Math.round(Number(e.target.value)*100)})}/></label>}
+    <PaymentSwitch checked={p.contributionPaid} label={t("label15")} disabled={busy} onChange={contributionPaid=>update(p.id,{contributionPaid})}/>
+  </>;
   return (
     <Modal title={pool ? t("label0") : t("label1")} close={()=>{if(!busy)close();}}>
       <form
@@ -54,13 +67,11 @@ export default function PoolForm({
           const parsed = poolSchema.safeParse({
             id,
             name,
-            totalShares: Number(shares),
-            contributionMode,
-            participants,
+            ...divisionFields(contributionMode,Number(shares),participants),
             note,agreement,transactions:pool?.transactions,
             createdAt: pool?.createdAt ?? new Date().toISOString(),
           });
-          if (contributionMode==="custom" && (!participants.some(p=>(p.contributionWeight??0)>0) || total!==Number(shares))) { setError({key:"customError",ns:"screens.pools.form"}); return; }
+          if (custom && (!participants.some(p=>(p.contributionWeight??0)>0)||participants.some(p=>p.contributionWeight===undefined)||(shareBased&&total!==Number(shares)))) { setError({key:"customError",ns:"screens.pools.form"}); return; }
           if (!parsed.success) {
             const issue = parsed.error.issues[0];
             setError(issue?.code === "custom" ? {key:issue.message} : {key:"label2",ns:"screens.pools.form"});
@@ -99,85 +110,30 @@ export default function PoolForm({
             onChange={(e) => setName(e.target.value)}
           />
         </label>
-        <label>
-          {t("label6")}
-          <input
-            required
-            type="number"
-            min="1"
-            max="1000000"
-            step="1"
-            inputMode="numeric"
-            placeholder={t("label7")}
-            value={shares}
-            onChange={(e) => setShares(e.target.value)}
-          />
-          <small>
-            {t("label8")}
-          </small>
+        <label>{t("contributionMode")}
+          <Select value={contributionMode} onChange={e=>{setContributionMode(e.target.value as DivisionMode);setError(null);}}>
+            <option value="equal_split">{t("equalCosts")}</option>
+            <option value="shares">{t("byShares")}</option>
+            <option value="custom_split">{t("customCosts")}</option>
+            {pool?.contributionMode==="equal"&&<option value="equal">{t("legacyEqual")}</option>}
+            {pool?.contributionMode==="custom"&&<option value="custom">{t("legacyCustom")}</option>}
+          </Select>
+          <small>{t(contributionMode==="equal_split"?"equalHint":contributionMode==="custom_split"?"customHint":contributionMode==="shares"?"sharesHint":"legacyHint")}</small>
         </label>
-        <label>{t("contributionMode")}<Select value={contributionMode} onChange={e=>setContributionMode(e.target.value as typeof contributionMode)}><option value="shares">{t("byShares")}</option><option value="equal">{t("equalCosts")}</option><option value="custom">{t("customCosts")}</option></Select></label>
-        {contributionMode==="custom"&&<small>{t("customHint")}</small>}
-        <div className="spread">
-          <h3 className="pool-heading">
-            <Users size={18} /> {t("label9")}
-          </h3>
-          <span
-            className={"status " + (total > Number(shares) ? "pending" : "")}
-          >
-            {t("shareCount",{total,shares:shares||"—"})}
-          </span>
-        </div>
-        <ParticipantForm people={people} onChange={setPeople} selectedIds={participants.map(p=>p.id)} showPayment={false} onToggle={(f,checked)=>{
-          setParticipants(old=>checked?[...old,{id:f.id,name:f.nickname,shares:1,contributionPaid:false}]:old.filter(p=>p.id!==f.id));
-          setPeople(old=>checked?[...old.filter(p=>p.id!==f.id),f]:old.filter(p=>p.id!==f.id));
-        }}/>
-        {participants.map((p, i) => (
-          <div className="participant-editor" key={p.id}>
-            <div className="spread">
-              <b>{t("label10")} {i + 1}</b>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={t("label11") + (i + 1)}
-                onClick={() =>
-                  {setParticipants((ps) => ps.filter((x) => x.id !== p.id));setPeople(old=>old.filter(f=>f.id!==p.id));}
-                }
-              >
-                <Trash2 size={17} />
-              </button>
-            </div>
-            <div className="participant-fields">
-              <label>
-                {t("label12")}
-                <input
-                  required
-                  maxLength={100}
-                  value={p.name}
-                  readOnly
-                  placeholder={t("label13")}
-                />
-              </label>
-              <label>
-                {t("label14")}
-                <input
-                  required
-                  min="1"
-                  max="1000000"
-                  step="1"
-                  type="number"
-                  inputMode="numeric"
-                  value={p.shares || ""}
-                  onChange={(e) =>
-                    update(p.id, { shares: Number(e.target.value) })
-                  }
-                />
-              </label>
-            </div>
-            {contributionMode==="custom"&&<label>{t("weight")}<input type="number" min="0" step="0.01" defaultValue={p.contributionWeight===undefined?"":p.contributionWeight/100} onChange={e=>update(p.id,{contributionWeight:Math.round(Number(e.target.value)*100)})}/></label>}
-            <PaymentSwitch checked={p.contributionPaid} label={t("label15")} disabled={busy} onChange={contributionPaid=>update(p.id,{contributionPaid})}/>
-          </div>
-        ))}
+        {shareBased&&<label>
+          {t("label6")}
+          <input required type="number" min="1" max="1000000" step="1" inputMode="numeric" placeholder={t("label7")} value={shares} onChange={e=>setShares(e.target.value)}/>
+          <small>{t("label8")}</small>
+        </label>}
+        <ParticipantForm people={people} onChange={setPeople} selectedIds={participants.map(p=>p.id)} showPayment={false}
+          summary={<span className={"status "+(shareBased&&(!shares||total>Number(shares))?"pending":"")}>{shareBased?t("shareCount",{total,shares:shares||"—"}):t("memberCount",{count:participants.length})}</span>}
+          onToggle={(f,checked)=>{
+            if(checked){add(f.id,f.nickname);setPeople(old=>[...old.filter(p=>p.id!==f.id),f]);}else remove(f.id);
+          }}
+          beforeList={ownerId&&<div className="participant-editor friend-select"><label className="check-label"><input type="checkbox" checked={participants.some(p=>p.id===ownerId)} onChange={e=>e.target.checked?add(ownerId,ownerName):remove(ownerId)}/><span className="friends-info">{t("includeOrganizer")}</span></label>{participants.find(p=>p.id===ownerId)&&<div className="selected-member-fields">{details(participants.find(p=>p.id===ownerId)!)}</div>}</div>}
+          selectedContent={memberId=>{const p=participants.find(m=>m.id===memberId);return p?details(p):null;}}
+          unlistedContent={friendIds=>participants.filter(p=>p.id!==ownerId&&!friendIds.includes(p.id)).map(p=><div className="participant-editor" key={p.id}><div className="spread"><b>{p.name}</b><button type="button" className="icon-btn" aria-label={t("label11")+p.name} onClick={()=>remove(p.id)}><Trash2 size={17}/></button></div>{details(p)}</div>)}
+        />
         <label>
           {t("label17")}
           <textarea

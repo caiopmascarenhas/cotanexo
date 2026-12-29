@@ -402,5 +402,16 @@
   "Jogos a conferir": "Games to review",
   "Nenhuma pendência encontrada.": "No outstanding items found.",
   "Não foi possível atualizar os resultados. Exibindo os registros disponíveis.": "Results could not be refreshed. Showing available records.",
-  "Conferência concluída. Verifique os itens abaixo.": "Review complete. Check the items below."
+  "Conferência concluída. Verifique os itens abaixo.": "Review complete. Check the items below.",
+  "Igual por participante": "Equal per participant",
+  "Valores personalizados": "Custom amounts",
+  "Proporcional às cotas": "Proportional to shares",
+  "Contribuição igual · prêmio por cotas": "Equal contribution · prize by shares",
+  "Contribuição personalizada · prêmio por cotas": "Custom contribution · prize by shares",
+  "Comprovantes em grupo, participantes e divisão de valores.": "Group receipts, participants and value allocation.",
+  "Registre um comprovante coletivo que você já possui e organize o rateio dos participantes.": "Register a group receipt you already have and organize its allocation.",
+  "{{count}} participante(s)": "{{count}} participant(s)",
+  "Percentual": "Percentage",
+  "Participação histórica": "Historical participation",
+  "Nenhum participante. Adicione as pessoas que fazem parte do bolão.": "No participants. Add the people in the pool."
 }

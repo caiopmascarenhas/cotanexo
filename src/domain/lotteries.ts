@@ -1,3 +1,4 @@
+import {divisionModes,usesShares} from "./poolDivision";
 import { isViradaContest } from "./megaVirada";
 import { displayLocale, translate } from "../i18n/format";
 import { z } from "zod";
@@ -138,7 +139,7 @@ export const gameSchema = z
     poolAllocation: z.object({
       totalShares:z.number().int().positive().max(1000000),
       participants:z.array(z.object({id:z.string(),name:z.string(),shares:z.number().int().positive(),contributionPaid:z.boolean(),contributionWeight:z.number().int().nonnegative().optional()})).max(500),
-      contributionMode:z.enum(["shares","equal","custom"]).optional()
+      contributionMode:z.enum(divisionModes).optional()
     }).optional(),
     sourceFingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(),
     sourceName: z.string().max(300).optional(),
@@ -158,7 +159,7 @@ export const gameSchema = z
   .superRefine((g, ctx) => {
     if(g.poolAllocation){
       const {participants,totalShares}=g.poolAllocation;
-      if(participants.reduce((sum,p)=>sum+p.shares,0)>totalShares||new Set(participants.map(p=>p.id)).size!==participants.length)
+      if((usesShares(g.poolAllocation.contributionMode)&&participants.reduce((sum,p)=>sum+p.shares,0)>totalShares)||new Set(participants.map(p=>p.id)).size!==participants.length)
         ctx.addIssue({code:"custom",path:["poolAllocation"],message:"Cotas inválidas."});
     }
     const m = modes[g.mode];
