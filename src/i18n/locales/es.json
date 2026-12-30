@@ -510,5 +510,10 @@
   "Apelido salvo na conta. Tente salvar novamente para atualizar os jogos e bolões.": "Apodo guardado en tu cuenta. Intenta guardar de nuevo para actualizar juegos y grupos.",
   "Você": "Tú",
   "Digite o código de confirmação recebido por e-mail.": "Introduce el código de confirmación recibido por correo electrónico.",
-  "E-mail confirmado. Entre com sua senha.": "Correo electrónico confirmado. Inicia sesión con tu contraseña."
+  "E-mail confirmado. Entre com sua senha.": "Correo electrónico confirmado. Inicia sesión con tu contraseña.",
+  "Convites de amizade": "Solicitudes de amistad",
+  "Convites de jogos e bolões": "Invitaciones de jugadas y grupos",
+  "Não foi possível consultar os convites de amizade.": "No se pudieron consultar las solicitudes de amistad.",
+  "Nenhum convite de amizade.": "No hay solicitudes de amistad.",
+  "Convites pendentes: {{count}}": "Invitaciones pendientes: {{count}}"
 }

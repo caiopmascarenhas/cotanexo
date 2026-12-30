@@ -54,3 +54,19 @@
 .profile-settings { margin:0 0 6px; padding:16px; border:1px solid var(--line); border-radius:14px; min-width:0; }
 .profile-settings h3{margin:0}
 .profile-email{display:grid;gap:4px;overflow-wrap:anywhere}
+
+/* One inbox for friendship requests and shared records, with a stable sheet. */
+.inbox-trigger{position:relative}
+.inbox-badge,.friend-nav-badge{display:inline-grid;place-items:center;background:#bd3438;color:#fff;font-size:11px;font-weight:800;line-height:1;min-width:20px;height:20px;padding:0 4px;border-radius:999px;white-space:nowrap}
+.inbox-badge{position:absolute;top:-7px;right:-6px;border:2px solid var(--surface);min-width:22px;height:22px}
+.friend-nav-badge{margin-left:auto}
+.inbox-announcement{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.inbox-toolbar{display:flex;justify-content:flex-end}
+.inbox-section{display:grid;gap:12px;min-width:0}
+.inbox-section h3{display:flex;align-items:center;gap:8px;font-size:16px;line-height:1.35;margin:0}
+.inbox-section+.inbox-section{border-top:1px solid var(--line);padding-top:18px}
+.inbox-empty{padding:14px;margin:0;color:var(--muted);border:1px dashed var(--line);border-radius:12px;font-size:14px}
+.invite-card.inbox-friend{min-width:0;gap:12px}
+.invite-tab-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding-inline:5px;border-radius:999px;background:#bd3438;color:white;font-size:11px;font-weight:800}
+.inbox-section .invite-actions button{min-width:0;white-space:normal;min-height:42px}
+@media(max-width:600px){.inbox-badge{right:-3px;top:-5px}.inbox-section .invite-card{padding:12px}}

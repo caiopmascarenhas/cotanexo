@@ -510,5 +510,10 @@
   "Apelido salvo na conta. Tente salvar novamente para atualizar os jogos e bolões.": "Nickname saved to your account. Try saving again to update games and pools.",
   "Você": "You",
   "Digite o código de confirmação recebido por e-mail.": "Enter the confirmation code you received by email.",
-  "E-mail confirmado. Entre com sua senha.": "Email confirmed. Sign in with your password."
+  "E-mail confirmado. Entre com sua senha.": "Email confirmed. Sign in with your password.",
+  "Convites de amizade": "Friend requests",
+  "Convites de jogos e bolões": "Game and pool invitations",
+  "Não foi possível consultar os convites de amizade.": "Could not load friend requests.",
+  "Nenhum convite de amizade.": "No friend requests.",
+  "Convites pendentes: {{count}}": "Pending invitations: {{count}}"
 }

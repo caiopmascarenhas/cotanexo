@@ -2,6 +2,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {Users,UserPlus,Trash2} from "lucide-react";
 import {useTranslation} from "react-i18next";
 import {listOwnedActiveInvites,INVITATIONS_CHANGED,type Invite,type Target} from "../services/invitations";
+import {INBOX_CHANGED} from "../services/inbox";
 import {listFriends,type Friend} from "../services/friends";
 import {isManualParticipant,type Pool} from "../domain/pools";
 import type {Game} from "../domain/lotteries";
@@ -28,8 +29,8 @@ export function useMemberships(userId:string|undefined,enabled=true):Memberships
   setItems([]);void load(true);
   const update=()=>{if(document.visibilityState==="visible")void load();};
   const timer=setInterval(update,15000);
-  window.addEventListener("focus",update);window.addEventListener(INVITATIONS_CHANGED,update);
-  return()=>{++generation.current;clearInterval(timer);window.removeEventListener("focus",update);window.removeEventListener(INVITATIONS_CHANGED,update);};
+  window.addEventListener("focus",update);window.addEventListener(INVITATIONS_CHANGED,update);window.addEventListener(INBOX_CHANGED,update);
+  return()=>{++generation.current;clearInterval(timer);window.removeEventListener("focus",update);window.removeEventListener(INVITATIONS_CHANGED,update);window.removeEventListener(INBOX_CHANGED,update);};
  },[userId,enabled,load]);
  return {items,friends,loading:!enabled||loading,failed,refresh:()=>load(true)};
 }

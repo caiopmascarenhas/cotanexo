@@ -510,5 +510,10 @@
   "Apelido salvo na conta. Tente salvar novamente para atualizar os jogos e bolões.": "Apelido salvo na conta. Tente salvar novamente para atualizar os jogos e bolões.",
   "Você": "Você",
   "Digite o código de confirmação recebido por e-mail.": "Digite o código de confirmação recebido por e-mail.",
-  "E-mail confirmado. Entre com sua senha.": "E-mail confirmado. Entre com sua senha."
+  "E-mail confirmado. Entre com sua senha.": "E-mail confirmado. Entre com sua senha.",
+  "Convites de amizade": "Convites de amizade",
+  "Convites de jogos e bolões": "Convites de jogos e bolões",
+  "Não foi possível consultar os convites de amizade.": "Não foi possível consultar os convites de amizade.",
+  "Nenhum convite de amizade.": "Nenhum convite de amizade.",
+  "Convites pendentes: {{count}}": "Convites pendentes: {{count}}"
 }

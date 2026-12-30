@@ -60,6 +60,7 @@ import Pools from "./components/Pools";
 import Insights from "./components/Insights";
 import {useAccount} from "./components/AccountWorkspace";
 import Invitations from "./components/Invitations";
+import {useInvitationInbox} from "./components/useInvitationInbox";
 import PoolForm from "./components/PoolForm";
 import ManualGameParticipants from "./components/ManualGameParticipants";
 import {actInvite,type Target} from "./services/invitations";
@@ -97,6 +98,7 @@ const statusLabels = {
 export default function App({loading=false}:{loading?:boolean}) {
   const account=useAccount();
   const memberships=useMemberships(account?.user.id,!loading);
+  const inbox=useInvitationInbox(account?.user.id);
   const [memberRemove,setMemberRemove]=useState<ParticipantRemoval|null>(null),[memberBusy,setMemberBusy]=useState(false),[memberError,setMemberError]=useState(false),[accountSync,setAccountSync]=useState(false),[recoveryDismissed,setRecoveryDismissed]=useState(false);
   const [menuOpen,setMenuOpen]=useState(false);
   useEffect(() => {
@@ -415,12 +417,13 @@ export default function App({loading=false}:{loading?:boolean}) {
               key={n.id}
               className={page === n.id ? "selected" : ""}
               aria-current={page === n.id ? "page" : undefined}
-              aria-label={n.label}
+              aria-label={n.id==="friends"&&inbox.counts.friendship?n.label+" · "+t("Convites pendentes: {{count}}",{count:inbox.counts.friendship}):n.label}
               onClick={() => go(n.id)}
             >
               <n.icon size={21} aria-hidden="true" />
               <span className="nav-label">{n.label}</span>
               <span className="nav-short">{n.short}</span>
+              {n.id==="friends"&&inbox.counts.friendship>0&&<span aria-hidden="true" className="friend-nav-badge">{inbox.counts.friendship>99?"99+":inbox.counts.friendship}</span>}
             </button>
           ))}
         </nav>
@@ -443,7 +446,7 @@ export default function App({loading=false}:{loading?:boolean}) {
               <strong>{nav.find((n) => n.id === page)?.label}</strong>
             </div>
           </div>
-          <div className="account-top-actions"><button className="secondary" title={t("Convites")} aria-label={t("Convites")} onClick={()=>setInvites(true)}><Mail size={19}/><span className="invite-label">{t("Convites")}</span></button><button className="primary" onClick={() => setForm(true)}>
+          <div className="account-top-actions"><button className="secondary inbox-trigger" title={t("Convites")} aria-label={inbox.counts.total?t("Convites pendentes: {{count}}",{count:inbox.counts.total}):t("Convites")} onClick={()=>setInvites(true)}><Mail size={19}/><span className="invite-label">{t("Convites")}</span>{inbox.counts.total>0&&<span className="inbox-badge" aria-hidden="true">{inbox.counts.total>99?"99+":inbox.counts.total}</span>}</button><span className="inbox-announcement" role="status" aria-live="polite">{inbox.counts.total>0?t("Convites pendentes: {{count}}",{count:inbox.counts.total}):""}</span><button className="primary" onClick={() => setForm(true)}>
             <Plus size={20} /> <span>{t("Novo jogo")}</span>
           </button></div>
         </header>
@@ -579,7 +582,7 @@ export default function App({loading=false}:{loading?:boolean}) {
               }}
             />
           )}
-          {page === "friends" && <Friends />}
+          {page === "friends" && <Friends inbox={inbox}/>}
           {page === "results" && <Results />}
           {page === "settings" && (
             <>
@@ -622,7 +625,7 @@ export default function App({loading=false}:{loading?:boolean}) {
       </main>
       {managedGame&&<ManualGameParticipants key={managedGame.id} game={managedGame} close={()=>setManageTarget(null)} onInvite={()=>{setInvites({kind:"game",id:managedGame.id});setManageTarget(null);}}/>}
       {managedPool&&<PoolForm key={managedPool.id} pool={managedPool} participantsOnly close={()=>setManageTarget(null)} onSaved={()=>void memberships.refresh()}/>}
-      {invites&&<Invitations target={invites===true?undefined:invites} close={()=>setInvites(null)}/>}
+      {invites&&<Invitations key={invites===true?"inbox":invites.kind+":"+invites.id} inbox={inbox} target={invites===true?undefined:invites} close={()=>setInvites(null)}/>}
       {exportOpen && <ExportReports kind="games" ids={filtered.map(r=>r.g.id)} close={()=>setExportOpen(false)}/>}
       {form && (
         <GameForm
