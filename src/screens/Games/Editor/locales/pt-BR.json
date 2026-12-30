@@ -33,5 +33,8 @@
   "saveDuplicate": "Salvar mesmo assim",
   "duplicateCheck": "Já existem jogos com as mesmas dezenas neste concurso. Verifique antes de salvar.",
   "contestMismatch": "Esse concurso não pertence à modalidade selecionada. Selecione a Mega-Sena ou a Mega da Virada correspondente.",
-  "alreadyRegistered": "{{count}} jogo(s) já cadastrado(s) deste comprovante. {{newCount}} jogo(s) novo(s) identificado(s) para revisão."
+  "alreadyRegistered": "{{count}} jogo(s) já cadastrado(s) deste comprovante. {{newCount}} jogo(s) novo(s) identificado(s) para revisão.",
+  "purchaseIncomplete": "O total das apostas efetivadas não confere com os jogos lidos. Confira o comprovante e complete os dados antes de salvar.",
+  "purchaseMixedPrices": "O comprovante contém apostas com valores diferentes. Confira os valores e registre separadamente os jogos de cada valor.",
+  "purchaseNoConfirmed": "Não foram identificadas apostas efetivadas neste comprovante. Confira a situação da compra antes de registrar."
 }

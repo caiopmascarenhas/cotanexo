@@ -508,5 +508,7 @@
   "Salvar apelido": "Salvar apelido",
   "Apelido atualizado.": "Apelido atualizado.",
   "Apelido salvo na conta. Tente salvar novamente para atualizar os jogos e bolões.": "Apelido salvo na conta. Tente salvar novamente para atualizar os jogos e bolões.",
-  "Você": "Você"
+  "Você": "Você",
+  "Digite o código de confirmação recebido por e-mail.": "Digite o código de confirmação recebido por e-mail.",
+  "E-mail confirmado. Entre com sua senha.": "E-mail confirmado. Entre com sua senha."
 }

@@ -508,5 +508,7 @@
   "Salvar apelido": "Guardar apodo",
   "Apelido atualizado.": "Apodo actualizado.",
   "Apelido salvo na conta. Tente salvar novamente para atualizar os jogos e bolões.": "Apodo guardado en tu cuenta. Intenta guardar de nuevo para actualizar juegos y grupos.",
-  "Você": "Tú"
+  "Você": "Tú",
+  "Digite o código de confirmação recebido por e-mail.": "Introduce el código de confirmación recibido por correo electrónico.",
+  "E-mail confirmado. Entre com sua senha.": "Correo electrónico confirmado. Inicia sesión con tu contraseña."
 }

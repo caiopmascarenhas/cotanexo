@@ -33,5 +33,8 @@
   "saveDuplicate": "Guardar de todos modos",
   "duplicateCheck": "Ya existen juegos con los mismos números en este sorteo. Verifica antes de guardar.",
   "contestMismatch": "Este sorteo no pertenece a la modalidad seleccionada. Elige la Mega-Sena o Mega da Virada correspondiente.",
-  "alreadyRegistered": "{{count}} juego(s) de este comprobante ya registrado(s). {{newCount}} juego(s) nuevo(s) identificado(s) para revisión."
+  "alreadyRegistered": "{{count}} juego(s) de este comprobante ya registrado(s). {{newCount}} juego(s) nuevo(s) identificado(s) para revisión.",
+  "purchaseIncomplete": "El total de las apuestas confirmadas no coincide con los juegos leídos. Revisa el comprobante y completa los datos antes de guardar.",
+  "purchaseMixedPrices": "El comprobante contiene apuestas con precios diferentes. Verifica los valores y registra por separado los juegos de cada precio.",
+  "purchaseNoConfirmed": "No se identificaron apuestas confirmadas en este comprobante. Revisa el estado de la compra antes de registrar."
 }

@@ -33,5 +33,8 @@
   "saveDuplicate": "Save anyway",
   "duplicateCheck": "Games with the same numbers already exist for this draw. Verify before saving.",
   "contestMismatch": "This draw does not belong to the selected lottery. Choose the corresponding Mega-Sena or Mega da Virada.",
-  "alreadyRegistered": "{{count}} game(s) from this receipt already registered. {{newCount}} new game(s) recognized for review."
+  "alreadyRegistered": "{{count}} game(s) from this receipt already registered. {{newCount}} new game(s) recognized for review.",
+  "purchaseIncomplete": "The total of confirmed bets does not match the parsed games. Check the receipt and complete the data before saving.",
+  "purchaseMixedPrices": "The receipt contains bets with different prices. Verify them and register games of each price separately.",
+  "purchaseNoConfirmed": "No confirmed bets were identified in this receipt. Check the purchase status before registering."
 }

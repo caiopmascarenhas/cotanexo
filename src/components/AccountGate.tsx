@@ -4,6 +4,7 @@ import {TicketCheck} from "lucide-react";
 import {useTranslation} from "react-i18next";
 import {supabase,recoveryLink,initialAuthLink} from "../services/supabase";
 import CloudAuthForm from "./CloudAuthForm";
+import {rememberEmailConfirmation} from "../services/emailConfirmation";
 import AccountWorkspace from "./AccountWorkspace";
 import App from "../App";
 import "./account.css";
@@ -18,6 +19,7 @@ export default function AccountGate(){
   if(!supabase){setReady(true);return;}
   const {data:{subscription}}=supabase.auth.onAuthStateChange((event,next)=>{
    setSession(next);setReady(true);
+   if(next)rememberEmailConfirmation("");
    try{localStorage.setItem("cotanexo:startup-layout",next?"workspace":"auth");}catch{}
    if(event==="PASSWORD_RECOVERY"){
     setRecovery(true);

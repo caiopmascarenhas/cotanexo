@@ -508,5 +508,7 @@
   "Salvar apelido": "Save nickname",
   "Apelido atualizado.": "Nickname updated.",
   "Apelido salvo na conta. Tente salvar novamente para atualizar os jogos e bolões.": "Nickname saved to your account. Try saving again to update games and pools.",
-  "Você": "You"
+  "Você": "You",
+  "Digite o código de confirmação recebido por e-mail.": "Enter the confirmation code you received by email.",
+  "E-mail confirmado. Entre com sua senha.": "Email confirmed. Sign in with your password."
 }

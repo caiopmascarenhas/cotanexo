@@ -211,6 +211,7 @@ export default function GameEditor({
                 ? t("recognized",{count:recognizedCount}) + (receipt.parsed.expectedRows && receipt.parsed.expectedRows !== recognizedCount ? t("missing",{count:receipt.parsed.expectedRows}) : "") + t("verify")
                 : t("notRecognized")}
             </div>
+            {receipt.parsed.purchaseIssue && <p className="notice warning" role="status">{t(receipt.parsed.purchaseIssue==="incomplete"?"purchaseIncomplete":receipt.parsed.purchaseIssue==="mixedPrices"?"purchaseMixedPrices":"purchaseNoConfirmed")}</p>}
             {!!receipt.alreadyRegistered && <p className="notice">{t("alreadyRegistered",{count:receipt.alreadyRegistered,newCount:receipt.parsed.rows.length})}</p>}
             <details>
               <summary>{t("raw")}</summary>

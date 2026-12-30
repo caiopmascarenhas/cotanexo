@@ -5,6 +5,7 @@ import type { PSM } from "tesseract.js";
 import workerPath from "tesseract.js/dist/worker.min.js?url";
 import { decodeQR } from "./qr";
 import { fromImage, fromPdfPixels, recognizeRaster } from "./receiptRaster";
+import {parsePurchaseDetails,type ParsedPurchaseDetails} from "./purchaseDetails";
 
 export async function readReceipt(
   file: File,
@@ -141,12 +142,14 @@ function receiptLines(text: string, mode: Mode): string[] {
   return result;
 }
 
-export function parseReceipt(text: string, preferred: Mode) {
+export function parseReceipt(text: string, preferred: Mode): ParsedPurchaseDetails {
   const normalized = normalize(text);
   const detectedMode =
     (/mega\s+da\s+virada|megadavirada/.test(normalized) ? "megadavirada" : undefined) ?? modeKeys.find(
       (k) => normalized.includes(normalize(modes[k].name).trim()) || normalized.includes(k),
     ) ?? preferred;
+  const details=parsePurchaseDetails(text,detectedMode);
+  if(details)return details;
   const expected = Number(normalized.match(/linhas da tabela\s+(\d+)/)?.[1] ?? 0);
   const contests = [...normalized.matchAll(/concurso\s*(?:n(?:o|umero)?\s*)?(\d{1,6})/gi)].map(m => m[1]);
   const isTable = expected > 0 || /concurso/i.test(normalized);

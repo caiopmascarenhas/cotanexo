@@ -12,7 +12,7 @@ import {useTranslation} from "react-i18next";
 import "../screens/Games/ImportReceipt/ImportReceipt.i18n";
 import { useEffect, useRef, useState } from "react";
 import { Camera, FileText, ScanLine, CheckCircle, AlertCircle, Clock, Check } from "lucide-react";
-import { modes, type Game, type Mode, type ManualGameParticipant } from "../domain/lotteries";
+import { modes, displayMode, type Game, type Mode, type ManualGameParticipant } from "../domain/lotteries";
 import {
   MAX_RECEIPTS_PER_SELECTION,
   nextReceipt,
@@ -272,7 +272,7 @@ export default function GameForm({ existing, initialPoolId, close }: {
                     <div>
                       <b>{item.name}</b>
                       {item.status === "error" ? <small className="error">{formatMessage(item.message)}</small> :
-                        <small>{modes[item.parsed.mode].name} · {item.parsed.contest ? t("contest",{number:item.parsed.contest}) : t("confirmContest")} · {t("gameCount",{count:item.parsed.rows.length + (item.status === "ready" ? item.alreadyRegistered ?? 0 : 0)})}{!!item.alreadyRegistered && " · " + t("alreadyRegisteredGames",{count:item.alreadyRegistered})}</small>}
+                        <small>{modes[displayMode(item.parsed.mode,Number(item.parsed.contest))].name} · {item.parsed.contest ? t("contest",{number:item.parsed.contest}) : t("confirmContest")} · {t("gameCount",{count:item.parsed.rows.length + (item.status === "ready" ? item.alreadyRegistered ?? 0 : 0)})}{!!item.alreadyRegistered && " · " + t("alreadyRegisteredGames",{count:item.alreadyRegistered})}</small>}
                     </div>
                     <span className={"status " + (item.status === "registered" || completed[item.id] === "saved" ? "won" : item.status === "error" || active?.id === item.id ? "pending" : "")}>
                       {item.status === "error" ? t("failed") : item.status === "registered" ? t("registered") : completed[item.id] === "saved" ? t("saved") : completed[item.id] === "skipped" ? t("skipped") : active?.id === item.id ? t("review") : t("queue")}

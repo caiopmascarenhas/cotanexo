@@ -109,7 +109,7 @@ export function reconcileReceipt(
   const alreadyRegistered = item.parsed.rows.length - rows.length;
   if (!alreadyRegistered) return item;
   // An incomplete scan still needs review, even if all readable rows exist.
-  if (!rows.length && (!item.parsed.expectedRows || item.parsed.expectedRows === alreadyRegistered))
+  if (!rows.length && !item.parsed.purchaseIssue && (!item.parsed.expectedRows || item.parsed.expectedRows === alreadyRegistered))
     return { ...item, status: "registered", alreadyRegistered, matches };
   return { ...item, alreadyRegistered, matches, parsed: { ...item.parsed, rows } };
 }
