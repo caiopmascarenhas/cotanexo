@@ -1,6 +1,7 @@
 import type {PSM} from "tesseract.js";
 import type {Raster,Recognize} from "./receiptRaster";
 import {sliceRaster} from "./receiptRaster";
+import {isViradaContest} from "../domain/megaVirada";
 
 type Band={top:number;bottom:number;green:number};
 type Ring={x:number;y:number;width:number;height:number};
@@ -95,6 +96,39 @@ function groupRings(rings:Ring[]):Ring[][]{
  return groups.map(group=>group.sort((a,b)=>a.x-b.x));
 }
 
+// A scroll may hide the title's first line. Accept the remaining "virada"
+// only when accompanied by a known Mega da Virada contest in the same card.
+export function cardModality(metadata:string,contest:string|undefined){
+ if(/mega\s*da\s*virada/.test(metadata)||(/\bvirada\b/.test(metadata)&&contest&&isViradaContest(Number(contest))))return "Mega da Virada";
+ if(/mega[\s-]*sena/.test(metadata))return "Mega-Sena";
+ return undefined;
+}
+
+// A finalized purchase can be scrolled with the last status strip outside
+// the viewport. Recognize a complete six-circle row as a review candidate,
+// never a fragment of a circle/extra visible row. Its exact full ticket size
+// cannot be established from the missing footer; the editor asks for review.
+export function isCompleteVisibleSimpleRow(rings:Ring[],data:Uint8ClampedArray,width:number,height:number){
+ const groups=groupRings(rings);
+ if(groups.length!==1||groups[0].length!==6)return false;
+ const row=groups[0],first=row[0],last=row[5],size=first.width;
+ if(first.x<width*.25||first.x>width*.34||last.x+last.width<width*.88||
+    row.some((r,i)=>Math.abs(r.width-size)>size*.12||Math.abs(r.height-first.height)>first.height*.12||
+     Math.abs(r.y-first.y)>first.height*.15||(i>0&&Math.abs(r.x-row[i-1].x-size)>size*.24)))return false;
+ const bottom=Math.max(...row.map(r=>r.y+r.height));
+ if(height-bottom<first.height*.18)return false;
+ // Reject visible fragments of another circle below the six full circles.
+ for(let y=bottom;y<height;y++){
+  let count=0;
+  for(let x=first.x;x<Math.min(width,last.x+last.width);x++){
+   const p=(y*width+x)*4;
+   if(white(data[p],data[p+1],data[p+2]))count++;
+  }
+  if(count>=size*.20)return false;
+ }
+ return true;
+}
+
 // Invert only the inner portion of each ring so Tesseract never sees its outline.
 function maskRegion(canvas:HTMLCanvasElement,x:number,y:number,w:number,h:number):HTMLCanvasElement{
  const source=canvas.getContext("2d")!.getImageData(x,y,w,h);
@@ -150,7 +184,8 @@ async function readNumbers(canvas:HTMLCanvasElement,rings:Ring[],ocr:Recognize){
 
 /**
  * Recognition for the Caixa mobile "Apostas da compra" screen. Only
- * complete, independently confirmed cards go into the structured result.
+ * complete visible number groups go into the structured result; a cropped
+ * final card is explicitly marked for review.
  * A whole purchase total can span several screens, so retain it as metadata.
  */
 export async function recognizeMobilePurchase(raster:Raster,ocr:Recognize):Promise<string|undefined>{
@@ -173,7 +208,7 @@ export async function recognizeMobilePurchase(raster:Raster,ocr:Recognize):Promi
  const total=rawHeader.match(/R\s*\$\s*([\d.]+),\s*(\d{2})/i);
  if(total)lines.push("Total da compra: R$ "+total[1]+","+total[2]);
  if(overallConfirmed)lines.push("Compra finalizada");
- let incomplete=false,megaCardSeen=false;
+ let incomplete=false,megaCardSeen=false,croppedCard=false;
  const brightest=Math.max(...bands.map(b=>b.green));
  for(let i=0;i<bands.length;i++){
   const band=bands[i];
@@ -189,14 +224,13 @@ export async function recognizeMobilePurchase(raster:Raster,ocr:Recognize):Promi
    const meta=maskRegion(canvas,0,0,left,metaHeight);
    const metadata=fold(await ocr(meta,"6" as PSM));
    meta.width=meta.height=1;
-   const modality=/mega\s*da\s*virada/.test(metadata)?"Mega da Virada":/mega[\s-]*sena/.test(metadata)?"Mega-Sena":undefined;
    const contest=metadata.match(/\bconc(?:urso)?[.:\s]+(\d{1,6})\b/)?.[1];
+   const modality=cardModality(metadata,contest);
    if(modality)megaCardSeen=true;
    if(!modality||!contest||rings.length<6||rings.length>20){incomplete=true;continue;}
    let confirmed=false,hasFullFooter=false,contradictory=false;
-   // A processing purchase can contain individually effective bets. Require
-   // the card's own footer even for a finalized purchase: a screen may cut
-   // off additional rows of numbers, which must not become a smaller ticket.
+   // A processing purchase still requires the card's own effective status.
+   // A finalized purchase may have its last footer outside the screenshot.
    for(let next=i+1;next<bands.length;next++){
     const footer=bands[next],height=footer.bottom-footer.top;
     if(footer.green>=brightest-7){if(height>=canvas.width*.085)break;continue;}
@@ -210,16 +244,21 @@ export async function recognizeMobilePurchase(raster:Raster,ocr:Recognize):Promi
     if(/nao\s+efetivada|cancelada|rejeitada|processamento|aguardando/.test(status)){contradictory=true;break;}
    }
    if(!confirmed&&overallConfirmed&&hasFullFooter&&!contradictory)confirmed=true;
-   if(!confirmed){incomplete=true;continue;}
+   const lastCard=!bands.slice(i+1).some(b=>b.green>=brightest-7&&b.bottom-b.top>=canvas.width*.085);
+   const recoveredCrop=!confirmed&&overallConfirmed&&!contradictory&&lastCard&&
+    isCompleteVisibleSimpleRow(rings,data,canvas.width,canvas.height);
+   if(!confirmed&&!recoveredCrop){incomplete=true;continue;}
    const numbers=await readNumbers(canvas,rings,ocr);
    if(!numbers){incomplete=true;continue;}
    const values=numbers.map(Number);
    if(values.some(n=>n<1||n>60)||new Set(values).size!==values.length||
       values.some((n,j)=>j>0&&n<=values[j-1])){incomplete=true;continue;}
+   if(recoveredCrop)croppedCard=true;
    lines.push("Cartao efetivado: "+modality+" | Concurso "+contest+" | "+numbers.join(" "));
   }finally{canvas.width=canvas.height=1;}
  }
  if(!megaCardSeen)return;
+ if(croppedCard)lines.push("Cartao visivel sem rodape");
  if(incomplete)lines.push("Captura incompleta");
  return lines.join("\n");
 }

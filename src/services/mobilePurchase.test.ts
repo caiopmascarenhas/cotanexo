@@ -1,6 +1,6 @@
 import {describe,expect,it} from "vitest";
 import {parseReceipt} from "./receipt";
-import {findNumberRings} from "./mobilePurchaseRaster";
+import {cardModality,findNumberRings,isCompleteVisibleSimpleRow} from "./mobilePurchaseRaster";
 const tag="Formato: Cartoes da compra Caixa";
 const line=(nums="01 13 25 39 45 59",contest=3100)=>"Cartao efetivado: Mega da Virada | Concurso "+contest+" | "+nums;
 describe("Caixa in-app purchase cards",()=>{
@@ -11,6 +11,21 @@ describe("Caixa in-app purchase cards",()=>{
  });
  it("does not allocate a whole purchase total to a partially visible set of games",()=>{
   expect(parseReceipt([tag,"Total da compra: R$ 24,00",line(),line("02 14 26 40 50 60"),"Captura incompleta"].join("\n"),"megasena")).toMatchObject({unitCost:"6",purchaseIssue:"partialCapture"});
+ });
+ it("treats a scroll segment as normal and uses the visible games' prices rather than the whole purchase total",()=>{
+  const result=parseReceipt([tag,"Total da compra: R$ 36,00",line(),line("02 14 26 40 50 60"),line("03 12 17 22 39 54"),"Cartao visivel sem rodape"].join("\n"),"megasena");
+  expect(result).toMatchObject({unitCost:"6",purchaseSegment:true,croppedCard:true});
+  expect(result.rows).toHaveLength(3);
+  expect(result.purchaseIssue).toBeUndefined();
+  const all=parseReceipt([tag,"Total da compra: R$ 18,00",line(),line("02 14 26 40 50 60"),line("03 12 17 22 39 54"),"Cartao visivel sem rodape"].join("\n"),"megasena");
+  expect(all.purchaseSegment).toBeUndefined();
+  expect(all.purchaseIssue).toBeUndefined();
+ });
+ it("only restores a clipped Virada heading for known Virada contests",()=>{
+  expect(cardModality("virada\n31/12/2026\nconc. 3100","3100")).toBe("Mega da Virada");
+  expect(cardModality("mega aa\nvirada\nconc. 3100","3100")).toBe("Mega da Virada");
+  expect(cardModality("virada\nconc. 3200","3200")).toBeUndefined();
+  expect(cardModality("quina\nconc. 3100","3100")).toBeUndefined();
  });
  it("never guesses a missing or inconsistent price, or a price for a different contest or expanded ticket",()=>{
   for(const raw of [[tag,line()],[tag,"Total da compra: R$ 3,00",line()],[tag,"Total da compra: R$ 12,00",line(undefined,3200)],[tag,"Total da compra: R$ 42,00",line("01 13 25 39 45 56 59")]])expect(parseReceipt(raw.join("\n"),"megasena").unitCost).toBeUndefined();
@@ -41,4 +56,20 @@ it("finds real circular outlines at different scales, ignoring inner marks and c
   expect(rings).toHaveLength(5);
   expect(rings[0].width/scale).toBeGreaterThan(55);
  }
+});
+
+it("accepts the last fully visible six-circle row but rejects a clipped number or subsequent visible fragments",()=>{
+ const width=1170,height=290;
+ const rgba=new Uint8ClampedArray(width*height*4);
+ const rings=Array.from({length:6},(_,i)=>({x:342+i*129,y:130,width:120,height:120}));
+ expect(isCompleteVisibleSimpleRow(rings,rgba,width,height)).toBe(true);
+ expect(isCompleteVisibleSimpleRow(rings.slice(0,5),rgba,width,height)).toBe(false);
+ expect(isCompleteVisibleSimpleRow(rings,rgba,width,255)).toBe(false);
+ expect(isCompleteVisibleSimpleRow([...rings.slice(0,5),{...rings[5],x:987,width:45}],rgba,width,height)).toBe(false);
+ expect(isCompleteVisibleSimpleRow([...rings,{x:342,y:265,width:120,height:120}],rgba,width,height)).toBe(false);
+ // White outline of a partially visible additional circle.
+ for(let x=390;x<425;x++){
+  const p=(280*width+x)*4;rgba[p]=rgba[p+1]=rgba[p+2]=255;
+ }
+ expect(isCompleteVisibleSimpleRow(rings,rgba,width,height)).toBe(false);
 });

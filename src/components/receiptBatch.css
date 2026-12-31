@@ -47,3 +47,11 @@
 .pool-receipt-info strong { line-height:1.3; }
 .pool-receipt-info small { color:var(--muted); }
 @media(max-width:480px){.pool-receipt-row{grid-template-columns:36px minmax(0,1fr);gap:9px}.pool-receipt-icon{width:36px;height:36px}.pool-receipt-row .secondary{grid-column:2;justify-self:start}}
+
+/* Keep the file queue and review notes legible in both themes. */
+.notice.receipt-info { background:var(--surface); border:1px solid var(--line); color:var(--muted); }
+[data-theme=dark] .receipt-queue { background:#202b26; }
+[data-theme=dark] .receipt-queue-item { background:var(--surface); }
+[data-theme=dark] .receipt-queue-item.receipt-current { background:#263d30; border-color:#64997b; }
+[data-theme=dark] .receipt-icon { color:#b4d8c1; }
+[data-theme=dark] .notice.receipt-info { background:var(--surface); color:var(--muted); }

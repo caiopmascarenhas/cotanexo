@@ -37,5 +37,7 @@
   "purchaseIncomplete": "The total of confirmed bets does not match the parsed games. Check the receipt and complete the data before saving.",
   "purchaseMixedPrices": "The receipt contains bets with different prices. Verify them and register games of each price separately.",
   "purchaseNoConfirmed": "No confirmed bets were identified in this receipt. Check the purchase status before registering.",
+  "purchaseSegment": "The total shown is for the entire purchase. Only games visible in this screenshot will be registered, using the price per game.",
+  "purchaseCroppedCard": "The last card has no visible footer. Its six visible numbers were recognized; check that the game is complete.",
   "purchasePartialCapture": "This screenshot shows only part of the purchase or contains unreadable cards. Review the visible games and import the other screenshots without counting the purchase total twice. Check the price per game."
 }

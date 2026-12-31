@@ -37,5 +37,7 @@
   "purchaseIncomplete": "O total das apostas efetivadas não confere com os jogos lidos. Confira o comprovante e complete os dados antes de salvar.",
   "purchaseMixedPrices": "O comprovante contém apostas com valores diferentes. Confira os valores e registre separadamente os jogos de cada valor.",
   "purchaseNoConfirmed": "Não foram identificadas apostas efetivadas neste comprovante. Confira a situação da compra antes de registrar.",
+  "purchaseSegment": "O total exibido é da compra inteira. Apenas os jogos visíveis neste print serão registrados, com o valor por jogo.",
+  "purchaseCroppedCard": "O último cartão está sem o rodapé. As seis dezenas visíveis foram identificadas; confirme se o jogo está completo.",
   "purchasePartialCapture": "Este print mostra apenas parte da compra ou possui cartões ilegíveis. Revise os jogos visíveis e importe os demais prints, sem somar o total da compra duas vezes. Confira o valor por jogo."
 }

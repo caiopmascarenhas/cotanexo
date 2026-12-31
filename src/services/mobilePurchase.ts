@@ -23,12 +23,18 @@ export function parseMobilePurchase(text:string,preferred:Mode):ParsedPurchaseDe
  const simpleEdition=contests.size===1&&contest==="3100"&&mode==="megasena"&&rows.length>0&&rows.every(r=>r.split(" ").length===6);
  const visibleCost=rows.length*600;
  const knownPrice=simpleEdition&&cents!==undefined&&cents>=visibleCost;
- if(simpleEdition&&cents!==undefined&&cents!==visibleCost)incomplete=true;
+ // The header's amount is for the purchase, not the current viewport.
+ // Different scroll captures can legitimately have the same purchase total.
+ const purchaseSegment=!!(simpleEdition&&cents!==undefined&&cents>visibleCost);
+ const croppedCard=/^Cartao visivel sem rodape$/mi.test(text);
+ if(simpleEdition&&cents!==undefined&&cents<visibleCost)incomplete=true;
  const issue:PurchaseIssue|undefined=!rows.length?"noConfirmed":incomplete?"partialCapture":undefined;
  return {mode,contest,rows,
   ...(contests.size>1||modalities.size>1?{ambiguous:true}:{}),
   ...(date?{purchaseDate:date[3]+"-"+date[2]+"-"+date[1]}:{}),
   ...(knownPrice?{unitCost:"6"}:{}),
+  ...(purchaseSegment?{purchaseSegment:true}:{}),
+  ...(croppedCard?{croppedCard:true}:{}),
   ...(issue?{purchaseIssue:issue}:{})
  };
 }

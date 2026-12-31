@@ -67,6 +67,13 @@ describe("reimportação de comprovantes", () => {
     expect(result).toMatchObject({status:"ready",alreadyRegistered:5,parsed:{rows:rows.slice(5),expectedRows:34,unitCost:"6"}});
     expect(nextReceipt([result],{})?.id).toBe(receipt.id);
   });
+  it("recupera o último cartão de um print reimportado sem duplicar os dois jogos anteriores", () => {
+    const screenshot={...receipt,source:"image" as const,name:"capture.png",parsed:{mode:"megasena" as const,contest:"3100",rows:rows.slice(0,3),unitCost:"6",purchaseSegment:true,croppedCard:true}};
+    const saved=games.slice(0,2).map(g=>({...g,contest:3100}));
+    const result=reconcileReceipt(screenshot,saved);
+    expect(result).toMatchObject({status:"ready",alreadyRegistered:2,parsed:{rows:[rows[2]],unitCost:"6"}});
+    expect(reconcileReceipt(screenshot,[...saved,{...games[2],contest:3100}])).toMatchObject({status:"registered",alreadyRegistered:3});
+  });
   it("não confunde outro comprovante ou concurso com este", () => {
     expect(reconcileReceipt(receipt,games.map(g=>({...g,sourceFingerprint:"b".repeat(64)})))).toEqual(receipt);
     expect(reconcileReceipt(receipt,games.map(g=>({...g,contest:1235})))).toEqual(receipt);
