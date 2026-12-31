@@ -36,5 +36,6 @@
   "alreadyRegistered": "{{count}} juego(s) de este comprobante ya registrado(s). {{newCount}} juego(s) nuevo(s) identificado(s) para revisión.",
   "purchaseIncomplete": "El total de las apuestas confirmadas no coincide con los juegos leídos. Revisa el comprobante y completa los datos antes de guardar.",
   "purchaseMixedPrices": "El comprobante contiene apuestas con precios diferentes. Verifica los valores y registra por separado los juegos de cada precio.",
-  "purchaseNoConfirmed": "No se identificaron apuestas confirmadas en este comprobante. Revisa el estado de la compra antes de registrar."
+  "purchaseNoConfirmed": "No se identificaron apuestas confirmadas en este comprobante. Revisa el estado de la compra antes de registrar.",
+  "purchasePartialCapture": "Esta captura muestra solo parte de la compra o contiene tarjetas ilegibles. Revisa los juegos visibles e importa las demás capturas sin contar dos veces el total de la compra. Comprueba el precio por juego."
 }

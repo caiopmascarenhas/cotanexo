@@ -1,6 +1,6 @@
 import {contestMode, displayModeKeys, modes, type Mode} from "../domain/lotteries";
 
-export type PurchaseIssue = "incomplete" | "mixedPrices" | "noConfirmed";
+export type PurchaseIssue = "incomplete" | "mixedPrices" | "noConfirmed" | "partialCapture";
 export type ParsedPurchaseDetails = {
   mode: Mode;
   contest: string;

@@ -5,6 +5,7 @@ import type { PSM } from "tesseract.js";
 import workerPath from "tesseract.js/dist/worker.min.js?url";
 import { decodeQR } from "./qr";
 import { fromImage, fromPdfPixels, recognizeRaster } from "./receiptRaster";
+import {parseMobilePurchase} from "./mobilePurchase";
 import {parsePurchaseDetails,type ParsedPurchaseDetails} from "./purchaseDetails";
 
 export async function readReceipt(
@@ -143,6 +144,8 @@ function receiptLines(text: string, mode: Mode): string[] {
 }
 
 export function parseReceipt(text: string, preferred: Mode): ParsedPurchaseDetails {
+  const mobile=parseMobilePurchase(text,preferred);
+  if(mobile)return mobile;
   const normalized = normalize(text);
   const detectedMode =
     (/mega\s+da\s+virada|megadavirada/.test(normalized) ? "megadavirada" : undefined) ?? modeKeys.find(

@@ -1,5 +1,6 @@
 import { LocalizedError } from "../i18n/messages";
 import type { PSM } from "tesseract.js";
+import {recognizeMobilePurchase} from "./mobilePurchaseRaster";
 
 export type Raster = {
   width: number;
@@ -132,6 +133,8 @@ function tableRows(raster:Raster, rules:number[]) {
 // The CAIXA mobile purchase table draws a header followed by grey horizontal
 // rules. Normalize each card to one text line, including the contest column.
 export async function recognizeRaster(raster: Raster, ocr: Recognize): Promise<string> {
+  const purchase=await recognizeMobilePurchase(raster,ocr);
+  if(purchase!==undefined)return purchase;
   if (raster.height/raster.width>3) {
     const rules=scanTableRules(raster);
     if (rules.length) {

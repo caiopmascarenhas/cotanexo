@@ -36,5 +36,6 @@
   "alreadyRegistered": "{{count}} game(s) from this receipt already registered. {{newCount}} new game(s) recognized for review.",
   "purchaseIncomplete": "The total of confirmed bets does not match the parsed games. Check the receipt and complete the data before saving.",
   "purchaseMixedPrices": "The receipt contains bets with different prices. Verify them and register games of each price separately.",
-  "purchaseNoConfirmed": "No confirmed bets were identified in this receipt. Check the purchase status before registering."
+  "purchaseNoConfirmed": "No confirmed bets were identified in this receipt. Check the purchase status before registering.",
+  "purchasePartialCapture": "This screenshot shows only part of the purchase or contains unreadable cards. Review the visible games and import the other screenshots without counting the purchase total twice. Check the price per game."
 }
