@@ -12,6 +12,7 @@ export type ParsedPurchaseDetails = {
   purchaseIssue?: PurchaseIssue;
   purchaseSegment?: boolean;
   croppedCard?: boolean;
+  detailScreen?: boolean;
 };
 
 const fold = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu,"").toLowerCase();

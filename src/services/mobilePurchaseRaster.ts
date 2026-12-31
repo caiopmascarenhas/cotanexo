@@ -47,38 +47,44 @@ export function greenBands(raster:Raster):Band[]{
 // Find white connected components whose perimeter looks like a circle.
 // The center text is a separate component and the white status text is
 // too small/non-circular. Cut-off circles at page edges are never read.
-export function findNumberRings(data:Uint8ClampedArray,width:number,height:number):Ring[]{
+export function findNumberRings(data:Uint8ClampedArray,width:number,height:number,thinOutlines=false):Ring[]{
+ // Individual bet details use thin, antialiased rings. JPEG compression
+ // breaks the near-white 4-connected outlines used by the purchase cards.
+ const outline=(p:number)=>thinOutlines?Math.min(data[p],data[p+1],data[p+2])>=135:white(data[p],data[p+1],data[p+2]);
  const visited=new Uint8Array(width*height);
  const queue=new Int32Array(width*height);
  const result:Ring[]=[];
  const minSize=Math.max(16,width*.035),maxSize=width*.20;
- const left=Math.floor(width*.22);
+ const left=Math.max(1,Math.floor(width*(thinOutlines ? .015 : .22)));
  for(let y=1;y<height-1;y++)for(let x=left;x<width-1;x++){
   const index=y*width+x,p=index*4;
-  if(visited[index]||!white(data[p],data[p+1],data[p+2]))continue;
+  if(visited[index]||!outline(p))continue;
   let head=0,tail=0,minX=x,maxX=x,minY=y,maxY=y;
   visited[index]=1;queue[tail++]=index;
   while(head<tail){
    const v=queue[head++],vx=v%width,vy=Math.floor(v/width);
    minX=Math.min(minX,vx);maxX=Math.max(maxX,vx);minY=Math.min(minY,vy);maxY=Math.max(maxY,vy);
-   for(const k of [vx>left?v-1:-1,vx<width-1?v+1:-1,vy>0?v-width:-1,vy<height-1?v+width:-1]){
+   const neighbors=[vx>left?v-1:-1,vx<width-1?v+1:-1,vy>0?v-width:-1,vy<height-1?v+width:-1];
+   if(thinOutlines)neighbors.push(
+    vx>left&&vy>0?v-width-1:-1,vx<width-1&&vy>0?v-width+1:-1,
+    vx>left&&vy<height-1?v+width-1:-1,vx<width-1&&vy<height-1?v+width+1:-1);
+   for(const k of neighbors){
     if(k<0||visited[k])continue;
-    const o=k*4;
-    if(white(data[o],data[o+1],data[o+2])){visited[k]=1;queue[tail++]=k;}
+    if(outline(k*4)){visited[k]=1;queue[tail++]=k;}
    }
   }
   const w=maxX-minX+1,h=maxY-minY+1,fill=tail/(w*h);
-  if(w<minSize||w>maxSize||h<minSize||h>maxSize||w/h<.85||w/h>1.18||fill<.055||fill>.36||minY===0||maxY===height-1||maxX===width-1)continue;
+  if(w<minSize||w>maxSize||h<minSize||h>maxSize||w/h<.85||w/h>1.18||fill<(thinOutlines ? .035 : .055)||fill>.36||minY===0||maxY===height-1||maxX===width-1)continue;
   // Confirm the ring at multiple angles, not merely a square glyph.
   let hits=0;
   for(let k=0;k<16;k++){
    const angle=k*Math.PI/8;
    let hit=false;
-   for(const radius of [.43,.46,.48,.50]){
+   for(const radius of (thinOutlines?[.43,.45,.465,.48,.495,.51,.525]:[.43,.46,.48,.50])){
     const cx=Math.round(minX+(w-1)*(.5+radius*Math.cos(angle)));
     const cy=Math.round(minY+(h-1)*(.5+radius*Math.sin(angle)));
     const o=(cy*width+cx)*4;
-    if(white(data[o],data[o+1],data[o+2]))hit=true;
+    if(cx>=0&&cy>=0&&cx<width&&cy<height&&outline(o))hit=true;
    }
    if(hit)hits++;
   }
@@ -182,6 +188,84 @@ async function readNumbers(canvas:HTMLCanvasElement,rings:Ring[],ocr:Recognize){
  return numbers;
 }
 
+// Do not silently drop a damaged ring at the end (e.g. 6 of 7
+// numbers), or merge a second section such as drawn numbers.
+export function isCompleteDetailNumberBlock(rings:Ring[],data:Uint8ClampedArray,width:number,height:number){
+ const groups=groupRings(rings);
+ if(rings.length<6||rings.length>20||!groups.length)return false;
+ const first=groups[0][0],size=first.width,last=groups.at(-1)!;
+ if(first.x>=width*.15||first.width<width*.05||
+   !groups.every((g,i)=>Math.abs(g[0].x-first.x)<=size*.25&&
+    (i===0||g[0].y-groups[i-1][0].y<=size*1.65)&&
+    g.every((r,j)=>Math.abs(r.width-size)<=size*.15&&Math.abs(r.height-first.height)<=size*.15&&
+     (j===0||(r.x-g[j-1].x>=size*.95&&r.x-g[j-1].x<=size*1.45))))||
+   height-Math.max(...last.map(r=>r.y+r.height))<size*.18)return false;
+ // A missed ring or alternate block leaves bright ink outside the detected
+ // number outlines. Ignore a tiny amount of compression noise and borders.
+ const margin=Math.max(2,Math.round(size*.045));
+ let stray=0;
+ for(let y=first.y;y<height;y++)for(let x=0;x<width;x++){
+  const p=(y*width+x)*4;
+  if(Math.min(data[p],data[p+1],data[p+2])<185)continue;
+  if(rings.some(r=>x>=r.x-margin&&x<r.x+r.width+margin&&y>=r.y-margin&&y<r.y+r.height+margin))continue;
+  if(++stray>size*.65)return false;
+ }
+ return true;
+}
+
+// The individual "Meus números" view starts with a green panel near
+// the top, unlike the purchase overview with its white transaction header.
+export async function recognizeMobileBetDetail(raster:Raster,ocr:Recognize,bands=greenBands(raster)):Promise<string|undefined>{
+ if(raster.width<250||raster.height/raster.width<1.15||raster.width>3000)return;
+ const panel=bands.find(b=>b.top<raster.width*.45&&b.bottom-b.top>=raster.width*.45&&
+  b.bottom-b.top<=raster.width*2.2&&(b.bottom-b.top)*raster.width<=4_000_000);
+ if(!panel)return;
+ const canvas=sliceRaster(raster,panel.top,panel.bottom);
+ try{
+  const {data}=canvas.getContext("2d")!.getImageData(0,0,canvas.width,canvas.height);
+  const rings=findNumberRings(data,canvas.width,canvas.height,true);
+  const groups=groupRings(rings);
+  // Exclude small decorative icons and glyphs: the bet number outlines
+  // must have the same diameter and form a contiguous, left-aligned grid.
+  const row=groups.find(g=>g.length>=3&&g[0].x<canvas.width*.15&&g[0].width>=canvas.width*.05);
+  if(!row)return;
+  const size=row[0].width;
+  const similar=rings.filter(r=>Math.abs(r.width-size)<=size*.15&&Math.abs(r.height-row[0].height)<=size*.15&&r.y>=row[0].y-size*.25);
+  const numberGroups=groupRings(similar);
+  const first=numberGroups[0][0];
+  const before=maskRegion(canvas,0,0,canvas.width,first.y);
+  const metadata=fold(await ocr(before,"6" as PSM));
+  before.width=before.height=1;
+  // Require both exact labels; never interpret draw-result circles or a
+  // green picture as a bet. "Concurso" can appear on its own preceding line.
+  const contest=metadata.match(/\bconcurso\s*:?\s*(\d{1,6})\b/)?.[1];
+  const date=metadata.match(/\bdata\s+(?:da\s+)?aposta\s*:?\s*(\d{2}\/\d{2}\/\d{4})\b/)?.[1];
+  if(!contest||!date||!(/\bmeus\s+numeros\s*[:.]?\s*$/.test(metadata)))return;
+  let titleText=metadata;
+  if(panel.top>0){
+   const top=sliceRaster(raster,0,panel.top);
+   titleText=fold(await ocr(top,"6" as PSM))+"\n"+metadata;
+   top.width=top.height=1;
+  }
+  const modality=cardModality(titleText,contest);
+  if(!modality)return;
+  const button=sliceRaster(raster,panel.bottom,Math.min(raster.height,panel.bottom+Math.round(raster.width*.22)));
+  const buttonText=fold(await ocr(button,"6" as PSM));
+  button.width=button.height=1;
+  if(!/\bgerar\s+comprovante\b/.test(buttonText))return;
+  const line="Detalhe da aposta: "+modality+" | Concurso "+contest+" | Data aposta "+date;
+  const output=["Formato: Detalhe de aposta Caixa",line];
+  const complete=isCompleteDetailNumberBlock(similar,data,canvas.width,canvas.height);
+  if(complete){
+   const numbers=await readNumbers(canvas,similar,ocr);
+   if(numbers&&numbers.map(Number).every((n,i,ns)=>n>=1&&n<=60&&(i===0||n>ns[i-1]))){
+    output[1]+=" | "+numbers.join(" ");
+   }
+  }
+  return output.join("\n");
+ }finally{canvas.width=canvas.height=1;}
+}
+
 /**
  * Recognition for the Caixa mobile "Apostas da compra" screen. Only
  * complete visible number groups go into the structured result; a cropped
@@ -192,6 +276,8 @@ export async function recognizeMobilePurchase(raster:Raster,ocr:Recognize):Promi
  if(raster.width<250||raster.height/raster.width<1.15||raster.width>3000)return;
  const bands=greenBands(raster);
  if(!bands.length)return;
+ const detail=await recognizeMobileBetDetail(raster,ocr,bands);
+ if(detail!==undefined)return detail;
  // Require the actual screen header; never classify an unrelated green photo.
  const first=bands.find(b=>b.bottom-b.top>=raster.width*.02);
  if(!first||first.top<raster.width*.12||first.top>Math.min(raster.height*.8,raster.width*1.7))return;

@@ -5,6 +5,7 @@ import type { PSM } from "tesseract.js";
 import workerPath from "tesseract.js/dist/worker.min.js?url";
 import { decodeQR } from "./qr";
 import { fromImage, fromPdfPixels, recognizeRaster } from "./receiptRaster";
+import {parseMobileBetDetail} from "./mobileBetDetail";
 import {parseMobilePurchase} from "./mobilePurchase";
 import {parsePurchaseDetails,type ParsedPurchaseDetails} from "./purchaseDetails";
 
@@ -99,7 +100,7 @@ const normalize = (s: string) =>
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase()
     .replace(/[^a-z0-9\n ]/g, " ");
-const numberBlockLabel = /^\s*seus\s+n[uú]meros\s*:?\s*(.*)$/i;
+const numberBlockLabel = /^\s*(?:seus|meus)\s+n[uú]meros\s*:?\s*(.*)$/i;
 const cleanSeparators = (line: string) => line
   .replace(/#/g,"").replace(/\|/g," ")
   .replace(/(?<=\d)[Oo](?=\d)|[Oo](?=\d)/g,"0").trim();
@@ -146,6 +147,8 @@ function receiptLines(text: string, mode: Mode): string[] {
 export function parseReceipt(text: string, preferred: Mode): ParsedPurchaseDetails {
   const mobile=parseMobilePurchase(text,preferred);
   if(mobile)return mobile;
+  const detail=parseMobileBetDetail(text,preferred);
+  if(detail)return detail;
   const normalized = normalize(text);
   const detectedMode =
     (/mega\s+da\s+virada|megadavirada/.test(normalized) ? "megadavirada" : undefined) ?? modeKeys.find(
@@ -176,7 +179,7 @@ export function parseReceipt(text: string, preferred: Mode): ParsedPurchaseDetai
   }
   const contest=contests[0]??"";
   const mode=contestMode(detectedMode,Number(contest));
-  const purchaseDate=text.match(/(?:Data da Compra|Compra|Data da compra)\s*:?\s*(\d{2})[/-](\d{2})[/-](\d{4})/i);
+  const purchaseDate=text.match(/(?:Data da Compra|Compra|Data (?:da )?aposta)\s*:?\s*(\d{2})[/-](\d{2})[/-](\d{4})/i);
   const total=text.match(/(?:Total da Compra|Valor total|Total)\s*:?\s*R\$\s*([\d.]+),(\d{2})/i);
   const cents=total?Number(total[1].replace(/\./g,""))*100+Number(total[2]):0;
   const count=expected||rows.length;

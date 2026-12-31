@@ -213,6 +213,7 @@ export default function GameEditor({
             </div>
             {receipt.parsed.purchaseIssue && <p className="notice warning" role="status">{t(receipt.parsed.purchaseIssue==="partialCapture"?"purchasePartialCapture":receipt.parsed.purchaseIssue==="incomplete"?"purchaseIncomplete":receipt.parsed.purchaseIssue==="mixedPrices"?"purchaseMixedPrices":"purchaseNoConfirmed")}</p>}
             {!receipt.parsed.purchaseIssue && receipt.parsed.purchaseSegment && <p className="notice receipt-info" role="status">{t("purchaseSegment")}</p>}
+            {receipt.parsed.detailScreen && <p className="notice receipt-info" role="status">{t(receipt.parsed.unitCost?"detailSuggestedValue":"detailNoValue")}</p>}
             {receipt.parsed.croppedCard && <p className="notice receipt-info" role="status">{t("purchaseCroppedCard")}</p>}
             {!!receipt.alreadyRegistered && <p className="notice">{t("alreadyRegistered",{count:receipt.alreadyRegistered,newCount:receipt.parsed.rows.length})}</p>}
             <details>
