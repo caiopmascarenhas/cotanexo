@@ -4,7 +4,7 @@ import {Users,ChevronRight,Share2,RefreshCw} from "lucide-react";
 import {assess,key,money,registeredCost,translateAssessmentDetail,type Draw} from "../domain/lotteries";
 import type {ReceivedGame,ReceivedShare} from "../domain/sharedRecords";
 import {formatDate} from "../domain/contests";
-import {Balls,ModeTag,Modal,Pagination} from "./Shared";
+import {GameBalls,GameMatchCount,ModeTag,Modal,Pagination} from "./Shared";
 import {GameCardSkeleton} from "./Skeleton/Skeleton";
 import {ActionButton} from "./Feedback/Feedback";
 import {divisionLabel} from "../domain/poolDivision";
@@ -25,10 +25,10 @@ export function ReceivedGameCard({record,draw,sync=false}:{record:ReceivedGame;d
  return <article className={"game-card"+(sync?" skeleton-mask":"")} aria-busy={sync}>
   <div className="spread"><ModeTag mode={g.mode} contest={g.contest}/><span className={"status "+a.status}>{t(labels[a.status])}</span></div>
   <div className="spread game-heading"><div><h3>{t("Concurso")} {g.contest}</h3>{poolLabel&&<small className="pool-game-label"><Users size={13}/> {poolLabel}</small>}<small>{t("Compra:")} {formatDate(g.date)} · {money(g.cost)}</small><small className="game-draw-date">{t("Sorteio:")} {formatDate(draw?.date||g.drawDate)}</small></div></div>
-  <Balls mode={g.mode} numbers={g.numbers} hits={g.mode==="supersete"||g.mode==="loteca"?[]:draw?.numbers}/>
+  <GameBalls game={g} draw={draw}/>
   {g.extra&&<small>{g.extra}</small>}
   <div className="received-from"><Share2 size={15}/><small>{t("Compartilhado por {{owner}}",{owner:invite.owner_email})}</small></div>
-  <div className="game-footer"><span>{a.hits!==null?t("{{count}} acertos",{count:a.hits})+" · ":""}{translateAssessmentDetail(a.detail)}</span>{a.status==="won"&&<b>{a.prize===null?t("Rateio a confirmar"):money(a.prize)}</b>}</div>
+  <div className="game-footer"><span><GameMatchCount game={g} draw={draw}/>{translateAssessmentDetail(a.detail)}</span>{a.status==="won"&&<b>{a.prize===null?t("Rateio a confirmar"):money(a.prize)}</b>}</div>
  </article>;
 }
 export function ReceivedPools({shares,draws,loading,failed,refresh,pending,onInvites}:{shares:ReceivedShare[];draws:Record<string,Draw>;loading:boolean;failed:boolean;refresh:()=>Promise<void>;pending:number;onInvites:()=>void}){

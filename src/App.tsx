@@ -53,7 +53,7 @@ import {
   type Mode,
 } from "./domain/lotteries";
 import { lotteryApi } from "./services/lotteryApi";
-import { Balls, ModeTag, Modal, Pagination } from "./components/Shared";
+import { GameBalls, GameMatchCount, ModeTag, Modal, Pagination } from "./components/Shared";
 import GameForm from "./components/GameForm";
 import Results from "./components/Results";
 import Pools from "./components/Pools";
@@ -345,15 +345,7 @@ export default function App({loading=false}:{loading?:boolean}) {
           </button>
         </div>
       </div>
-      <Balls
-        mode={g.mode}
-        numbers={g.numbers}
-        hits={
-          g.mode === "supersete" || g.mode === "loteca"
-            ? []
-            : v.draws[key(g.mode, g.contest)]?.numbers
-        }
-      />
+      <GameBalls game={g} draw={v.draws[key(g.mode,g.contest)]}/>
       {g.extra && <small>{g.extra}</small>}
       {g.note && <p className="note">{g.note}</p>}
       {g.sourceFingerprint&&<ActionButton className="text-btn" busy={downloading===g.id} disabled={!!downloading} onClick={()=>void downloadReceipt(g)}>{t("Baixar comprovante")}</ActionButton>}
@@ -362,7 +354,7 @@ export default function App({loading=false}:{loading?:boolean}) {
       <ItemParticipants target={{kind:"game",id:g.id}} game={g} memberships={memberships} onAdd={setManageTarget} onRemove={requestMemberRemoval}/>
       <div className="game-footer">
         <span>
-          {a.hits !== null ? t("{{count}} acertos",{count:a.hits}) + " · " : ""}
+          <GameMatchCount game={g} draw={v.draws[key(g.mode,g.contest)]}/>
           {translateAssessmentDetail(a.detail)}
         </span>
         {a.status === "won" && (

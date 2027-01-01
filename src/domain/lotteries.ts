@@ -228,6 +228,12 @@ export function isValidDraw(d: Draw): boolean {
     (d.mode === "supersete" || new Set(d.numbers).size === d.numbers.length)
   );
 }
+/** Compare recorded numbers with the actual matching draw, regardless of
+ * prize status or a manual assessment. Super Sete compares by column. */
+export function gameMatchIndices(game:Pick<Game,"mode"|"contest"|"numbers">,draw?:Draw):number[]|null {
+  if(!draw||key(game.mode,game.contest)!==key(draw.mode,draw.contest)||!isValidDraw(draw)||game.mode==="loteca")return null;
+  return game.numbers.flatMap((n,i)=>(game.mode==="supersete"?n===draw.numbers[i]:draw.numbers.includes(n))?[i]:[]);
+}
 export const key = (mode: Mode, contest: number) => contestMode(mode, contest) + ":" + contest;
 export const registeredCost=(games:readonly Game[])=>games.reduce((sum,g)=>sum+Math.round(g.cost*100),0)/100;
 export const money = (n: number) =>

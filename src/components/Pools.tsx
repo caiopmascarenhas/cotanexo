@@ -35,7 +35,7 @@ import "./poolDivision.css";
 import { key, money, translateAssessmentDetail, type Game } from "../domain/lotteries";
 import { formatDate } from "../domain/contests";
 import { lotteryApi } from "../services/lotteryApi";
-import { Balls, ModeTag, Modal, Pagination } from "./Shared";
+import { GameBalls, GameMatchCount, ModeTag, Modal, Pagination } from "./Shared";
 
 import PoolForm from "./PoolForm";
 import PoolBudgetSummary from "./PoolBudgetSummary";
@@ -561,10 +561,10 @@ export default function Pools({ pendingFocus=null,receivedShares=[],receivedLoad
                         <Pencil size={17} />
                       </button>
                     </div>
-                    <Balls mode={g.mode} numbers={g.numbers} />
+                    <GameBalls game={g} draw={v.draws[key(g.mode,g.contest)]}/>
                     <ItemParticipants target={{kind:"game",id:g.id}} game={g} memberships={memberships} onAdd={onManageParticipants} onRemove={onMemberRemove}/>
                     <div className="game-footer">
-                      <span>{translateAssessmentDetail(a.detail)}</span>
+                      <span><GameMatchCount game={g} draw={v.draws[key(g.mode,g.contest)]}/>{translateAssessmentDetail(a.detail)}</span>
                       {a.status === "won" && (
                         <b>
                           {a.prize === null

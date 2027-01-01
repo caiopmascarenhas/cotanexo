@@ -1,5 +1,8 @@
 {
   "previous": "Previous",
   "next": "Next",
-  "page": "Page {{page}} of {{pages}}"
+  "page": "Page {{page}} of {{pages}}",
+  "{{number}} sorteado": "{{number}} drawn",
+  "1 acerto": "1 match",
+  "{{count}} acertos": "{{count}} matches"
 }

@@ -5,7 +5,9 @@ import {GameCardSkeleton,Skeleton} from "./Skeleton/Skeleton";
 import {MemberStatus} from "./MemberStatus";
 import {ActionButton,PaymentSwitch} from "./Feedback/Feedback";
 import {Mail,Download,RefreshCw,UserRoundPlus,Share2} from "lucide-react";
-import {Modal,Balls,ModeTag} from "./Shared";
+import {Modal,GameBalls,ModeTag} from "./Shared";
+import {useAppSelector} from "../app/hooks";
+import {key} from "../domain/lotteries";
 import {useAccount} from "./AccountWorkspace";
 import {actInvite,sendInvite,sharedItem,type Invite,type Target,type SharedItem} from "../services/invitations";
 import {downloadBlob} from "../services/localVault";
@@ -18,6 +20,7 @@ import {divisionLabel} from "../domain/poolDivision";
 const outcomes:Record<string,string>={sent:"Convite enviado.",not_found:"Não encontramos uma conta confirmada com este e-mail.",already:"Já existe um convite ativo.",self:"Você não pode convidar a si mesmo.",rate_limit:"Limite de convites atingido. Tente novamente mais tarde.",missing_item:"O registro não está sincronizado.",not_friend:"Somente amigos aceitos podem receber convites."};
 export default function Invitations({target,close,inbox}:{target?:Target;close:()=>void;inbox:InvitationInbox}){
  const {t}=useTranslation(),account=useAccount();
+ const draws=useAppSelector(s=>s.vault.draws);
  const {items,loading,refresh,friendsFailed,invitesFailed,counts}=inbox;
  const [people,setPeople]=useState<Person[]>([]),[busy,setBusy]=useState<string|null>(null),[message,setMessage]=useState(""),[confirm,setConfirm]=useState<Invite|null>(null),[detail,setDetail]=useState<{id:string;item:SharedItem}|null>(null);
  const [tab,setTab]=useState<"received"|"sent">(target?"sent":"received");
@@ -48,7 +51,7 @@ export default function Invitations({target,close,inbox}:{target?:Target;close:(
  {detail&&<div className="invite-card"><div className="spread"><h3>{detail.item.label}</h3><button className="text-btn" onClick={()=>setDetail(null)}>{t("Fechar")}</button></div>
  {detail.item.kind==="pool"&&detail.item.contributionMode&&<p>{t(divisionLabel(detail.item.contributionMode))}</p>}
  {detail.item.totalShares!=null&&<p>{t("Cotas")}: {detail.item.totalShares}</p>}
- {detail.item.games.map((g,i)=><div className="invite-card" key={i}><ModeTag mode={g.mode} contest={g.contest}/><b>{t("Concurso")} {g.contest}</b><small>{formatDate(g.drawDate||g.date)}</small><Balls mode={g.mode} numbers={g.numbers}/>{g.extra&&<small>{g.extra}</small>}</div>)}
+ {detail.item.games.map((g,i)=><div className="invite-card" key={i}><ModeTag mode={g.mode} contest={g.contest}/><b>{t("Concurso")} {g.contest}</b><small>{formatDate(g.drawDate||g.date)}</small><GameBalls game={g} draw={draws[key(g.mode,g.contest)]}/>{g.extra&&<small>{g.extra}</small>}</div>)}
  <ActionButton className="primary" busy={busy==="download"} disabled={!!busy} onClick={()=>void download()}><Download size={18}/>{t("Baixar jogos")}</ActionButton></div>}
  {!target&&<section className="inbox-section" aria-label={t("Convites de amizade")}>
  <h3><UserRoundPlus size={18}/>{t("Convites de amizade")}</h3>
