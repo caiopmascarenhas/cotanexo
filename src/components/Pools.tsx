@@ -49,6 +49,7 @@ import {syncResults} from "../app/syncResults";
 
 import {ShareTabs,ReceivedPools,type RecordScope} from "./ReceivedShares";
 import type {ReceivedShare} from "../domain/sharedRecords";
+import {orderGamesByHits} from "../domain/gameOrdering";
 import {pendingContributions,type PendingPoolFocus} from "../domain/pendingContributions";
 
 type Props = {
@@ -151,6 +152,7 @@ export default function Pools({ pendingFocus=null,receivedShares=[],receivedLoad
   const sync = async () => {
     if (!stats) return;
     setRefreshing(true);
+    setGamePage(1);
     setMessage([]);
     try{const {updated,errors:unavailable}=await syncResults({manual:true,poolId:pool?.id});
     setMessage([
@@ -523,7 +525,7 @@ export default function Pools({ pendingFocus=null,receivedShares=[],receivedLoad
             )}
             <PoolReceipts games={stats.linked}/>
             <div className="game-grid pool-game-grid">
-              {stats.assessments
+              {orderGamesByHits(stats.assessments,v.draws,r=>r.game)
                 .slice(
                   (Math.min(
                     gamePage,

@@ -2,6 +2,7 @@ import {useState} from "react";
 import {useTranslation} from "react-i18next";
 import {Users,ChevronRight,Share2,RefreshCw} from "lucide-react";
 import {assess,key,money,registeredCost,translateAssessmentDetail,type Draw} from "../domain/lotteries";
+import {orderGamesByHits} from "../domain/gameOrdering";
 import type {ReceivedGame,ReceivedShare} from "../domain/sharedRecords";
 import {formatDate} from "../domain/contests";
 import {GameBalls,GameMatchCount,ModeTag,Modal,Pagination} from "./Shared";
@@ -47,6 +48,6 @@ export function ReceivedPools({shares,draws,loading,failed,refresh,pending,onInv
    <div className="pool-card-bottom"><span><small>{t("Valor registrado")}</small><b>{money(registeredCost(s.games))}</b></span><ChevronRight size={20}/></div>
   </button>)}</div><Pagination page={p} total={shares.length} size={6} onChange={setPage}/></>:<div className="panel empty"><Users size={28}/><h3>{t("Nenhum bolão compartilhado")}</h3><p>{t("Os bolões recebidos aparecem aqui após aceitar o convite.")}</p></div>}
   {selected&&<Modal title={selected.item.label} close={()=>setId(null)}><div className="form received-detail"><div className="received-from"><Share2 size={16}/><span>{t("Compartilhado por {{owner}}",{owner:selected.invite.owner_email})}</span></div><div className="panel received-detail-summary"><span>{t("{{count}} jogo(s)",{count:selected.games.length})}</span><strong>{money(registeredCost(selected.games))}</strong><small>{t("Valor integral dos comprovantes")}</small>{selected.item.contributionMode&&<small>{t(divisionLabel(selected.item.contributionMode))}</small>}</div>
-   {selected.games.length?<div className="game-grid">{selected.games.slice((gp-1)*8,gp*8).map(g=><ReceivedGameCard key={g.id} record={{game:g,invite:selected.invite,poolLabel:selected.item.label}} draw={draws[key(g.mode,g.contest)]}/>)}</div>:<p>{t("Sem jogos")}</p>}<Pagination page={gp} total={selected.games.length} size={8} onChange={setGamePage}/></div></Modal>}
+   {selected.games.length?<div className="game-grid">{orderGamesByHits(selected.games,draws,g=>g).slice((gp-1)*8,gp*8).map(g=><ReceivedGameCard key={g.id} record={{game:g,invite:selected.invite,poolLabel:selected.item.label}} draw={draws[key(g.mode,g.contest)]}/>)}</div>:<p>{t("Sem jogos")}</p>}<Pagination page={gp} total={selected.games.length} size={8} onChange={setGamePage}/></div></Modal>}
  </section>;
 }

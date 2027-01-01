@@ -8,6 +8,7 @@ import {Mail,Download,RefreshCw,UserRoundPlus,Share2} from "lucide-react";
 import {Modal,GameBalls,ModeTag} from "./Shared";
 import {useAppSelector} from "../app/hooks";
 import {key} from "../domain/lotteries";
+import {orderGamesByHits} from "../domain/gameOrdering";
 import {useAccount} from "./AccountWorkspace";
 import {actInvite,sendInvite,sharedItem,type Invite,type Target,type SharedItem} from "../services/invitations";
 import {downloadBlob} from "../services/localVault";
@@ -51,7 +52,7 @@ export default function Invitations({target,close,inbox}:{target?:Target;close:(
  {detail&&<div className="invite-card"><div className="spread"><h3>{detail.item.label}</h3><button className="text-btn" onClick={()=>setDetail(null)}>{t("Fechar")}</button></div>
  {detail.item.kind==="pool"&&detail.item.contributionMode&&<p>{t(divisionLabel(detail.item.contributionMode))}</p>}
  {detail.item.totalShares!=null&&<p>{t("Cotas")}: {detail.item.totalShares}</p>}
- {detail.item.games.map((g,i)=><div className="invite-card" key={i}><ModeTag mode={g.mode} contest={g.contest}/><b>{t("Concurso")} {g.contest}</b><small>{formatDate(g.drawDate||g.date)}</small><GameBalls game={g} draw={draws[key(g.mode,g.contest)]}/>{g.extra&&<small>{g.extra}</small>}</div>)}
+ {orderGamesByHits(detail.item.games,draws,g=>g).map((g,i)=><div className="invite-card" key={i}><ModeTag mode={g.mode} contest={g.contest}/><b>{t("Concurso")} {g.contest}</b><small>{formatDate(g.drawDate||g.date)}</small><GameBalls game={g} draw={draws[key(g.mode,g.contest)]}/>{g.extra&&<small>{g.extra}</small>}</div>)}
  <ActionButton className="primary" busy={busy==="download"} disabled={!!busy} onClick={()=>void download()}><Download size={18}/>{t("Baixar jogos")}</ActionButton></div>}
  {!target&&<section className="inbox-section" aria-label={t("Convites de amizade")}>
  <h3><UserRoundPlus size={18}/>{t("Convites de amizade")}</h3>

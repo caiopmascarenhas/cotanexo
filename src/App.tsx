@@ -78,6 +78,7 @@ import {getReceiptFile} from "./services/cloudVault";
 import "./components/smart.css";
 import CleanupSettings from "./components/Cleanup/CleanupSettings";
 import {ActionButton} from "./components/Feedback/Feedback";
+import {orderGamesByHits} from "./domain/gameOrdering";
 import type {PendingPoolFocus} from "./domain/pendingContributions";
 import {ReceivedGameCard,ShareTabs,type RecordScope} from "./components/ReceivedShares";
 import {GameCardSkeleton} from "./components/Skeleton/Skeleton";
@@ -160,6 +161,7 @@ export default function App({loading=false}:{loading?:boolean}) {
     () => accessibleGames.map((g) => ({g,a:assess(g,v.draws[key(g.mode,g.contest)]),shared:sharedById.get(g.id)})),
     [accessibleGames,v.draws,sharedById],
   );
+  const orderedRecords=useMemo(()=>orderGamesByHits(records,v.draws,r=>r.g),[records,v.draws]);
   const [recordScope,setRecordScope]=useState<RecordScope>("all");
   const [poolFocus,setPoolFocus]=useState<PendingPoolFocus|null>(null);
   const sharedPending=inbox.items.filter(i=>i.recipient_id===account?.user.id&&i.status==="pending");
@@ -233,7 +235,7 @@ export default function App({loading=false}:{loading?:boolean}) {
   }
   async function syncAll(manual=true,reportGlobal=true) {
     if(!navigator.onLine){if(manual&&reportGlobal)setMessage([{key:"Sincronização indisponível. Tente novamente."}]);return null;}
-    if(manual){setSync(true);if(reportGlobal)setMessage([]);void inbox.refresh();}
+    if(manual){setSync(true);setListPage(1);if(reportGlobal)setMessage([]);void inbox.refresh();}
     try{
       const {updated,errors,newWinners}=await syncResults({manual,additionalGames:inbox.receivedGames.map(r=>r.game)});
       if((manual&&reportGlobal)||(!manual&&newWinners))setMessage([
@@ -290,7 +292,7 @@ export default function App({loading=false}:{loading?:boolean}) {
       setMessage([{key:"Backup inválido ou incompatível."}]);
     }
   }
-  const filtered = records.filter(
+  const filtered = orderedRecords.filter(
     ({ g, a, shared }) =>
       (recordScope==="all"||(recordScope==="shared"?!!shared:!shared)) &&
       (page !== "prizes" || a.status === "won") &&
