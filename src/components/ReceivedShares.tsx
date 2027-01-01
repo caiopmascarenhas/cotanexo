@@ -14,8 +14,8 @@ export type RecordScope="all"|"own"|"shared";
 export function ShareTabs({scope,onChange,own,shared}:{scope:RecordScope;onChange:(v:RecordScope)=>void;own:number;shared:number}){
  const {t}=useTranslation();
  return <div className="shared-tabs" aria-label={t("Origem dos registros")} role="group">
-  {([["all","Todos os registros",own+shared],["own","Próprios",own],["shared","Compartilhados",shared]] as const).map(([id,label,count])=>
-   <button type="button" key={id} aria-pressed={scope===id} className={scope===id?"active":""} onClick={()=>onChange(id)}>{t(label)} <span>{count}</span></button>)}
+  {([["all","Todos",own+shared],["own","Próprios",own],["shared","Compartilhados",shared]] as const).map(([id,label,count])=>
+   <button type="button" key={id} aria-pressed={scope===id} className={scope===id?"active":""} onClick={()=>onChange(id)}><span className="shared-tab-label">{t(label)}</span><span className="shared-tab-count">{count}</span></button>)}
  </div>;
 }
 const labels={won:"Premiado",lost:"Não premiado",pending:"Aguardando",review:"Conferir manualmente"};

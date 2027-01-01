@@ -7,7 +7,7 @@ import {Bell,Wallet,Trophy,Clock,TicketCheck,CheckCircle2,RefreshCw,ChevronRight
 import {useAppSelector} from "../app/hooks";
 import {gameSelectors,poolSelectors} from "../features/vault";
 import {assess,key,money,registeredCost,type Game} from "../domain/lotteries";
-import {summarizePool} from "../domain/pools";
+import {pendingPools,pendingPoolDestination,type PendingPool,type PendingPoolFocus} from "../domain/pendingContributions";
 import {claimDeadline,needsGameReview} from "../domain/synchronization";
 import {formatDate} from "../domain/contests";
 import {todayInBrazil} from "../domain/megaVirada";
@@ -35,30 +35,44 @@ export function PendingOverview({counts,checking,result,onGames,onPrizes,onPools
   </button>)}
  </div>;
 }
-export default function Insights({onGames,onPrizes,onPools,onCheck,syncing,loading=false,sharedGames=[]}:{onGames:()=>void;onPrizes:()=>void;onPools:()=>void;onCheck:()=>Promise<CheckResult|null>;syncing:boolean;loading?:boolean;sharedGames?:Game[]}){
+export function PendingContributionList({groups,onPool}:{groups:PendingPool[];onPool:(focus:PendingPoolFocus)=>void}){
+ const {t}=useTranslation();
+ return <div className="pending-contribution-list">
+   {!groups.length?<p className="notice pending-success"><CheckCircle2 size={18}/>{t("Nenhuma pendência encontrada.")}</p>:groups.map(g=><button className="panel pending-pool-link" key={g.poolId} onClick={()=>onPool({poolId:g.poolId,participantId:g.members[0]?.participantId})}>
+    <Wallet size={21} aria-hidden="true"/><span className="pending-pool-info"><strong>{g.poolName}</strong><small>{g.members.map(m=>m.name).join(" · ")}</small><span className="pending-pool-total">{t("{{count}} contribuição(ões) pendente(s)",{count:g.members.length})} · {money(g.members.reduce((sum,m)=>sum+m.owedCents,0)/100)}</span></span><ChevronRight size={22} aria-hidden="true"/>
+   </button>)}
+ </div>;
+}
+export default function Insights({onGames,onPrizes,onPools,onCheck,syncing,loading=false,sharedGames=[]}:{onGames:()=>void;onPrizes:()=>void;onPools:(focus:PendingPoolFocus)=>void;onCheck:()=>Promise<CheckResult|null>;syncing:boolean;loading?:boolean;sharedGames?:Game[]}){
   const {t}=useTranslation();
-  const [open,setOpen]=useState(false),[checking,setChecking]=useState(false),[result,setResult]=useState<CheckResult|null|undefined>();
+  const [open,setOpen]=useState<"overview"|"contributions"|null>(null),[checking,setChecking]=useState(false),[result,setResult]=useState<CheckResult|null|undefined>();
   const v=useAppSelector(s=>s.vault);
   const games=gameSelectors.selectAll(v),pools=poolSelectors.selectAll(v.pools);
   const visibleGames=[...games,...sharedGames];
   const winners=games.filter(g=>assess(g,v.draws[key(g.mode,g.contest)]).status==="won"&&!g.claimedAt);
-  const owed=pools.reduce((n,p)=>{const summary=summarizePool(p,games,v.draws);return n+summary.historicalParticipants.filter(m=>!m.contributionPaid&&(summary.agreedByParticipant[m.id]??0)>(p.transactions??[]).filter(e=>e.participantId===m.id&&e.kind==="contribution").reduce((sum,e)=>sum+e.amountCents,0)).length;},0);
+  const groups=pendingPools(pools,games,v.draws);
+  const owed=groups.reduce((sum,g)=>sum+g.members.length,0);
   const counts={games:visibleGames.filter(g=>needsGameReview(assess(g,v.draws[key(g.mode,g.contest)]))).length,prizes:winners.length,contributions:owed};
   const deadlines=winners.flatMap(g=>{const d=claimDeadline(v.draws[key(g.mode,g.contest)]?.date);return d?[d]:[];}).sort();
   const spent=registeredCost(visibleGames),known=visibleGames.reduce((sum,g)=>sum+(assess(g,v.draws[key(g.mode,g.contest)]).prize??0),0);
   const max=Math.max(spent,known,1);
   async function check(){
    if(checking)return;
-   setOpen(true);setChecking(true);setResult(undefined);
+   setOpen("overview");setChecking(true);setResult(undefined);
    try{setResult(await onCheck());}catch{setResult(null);}finally{setChecking(false);}
   }
-  const navigate=(action:()=>void)=>{setOpen(false);action();};
+  const navigate=(action:()=>void)=>{setOpen(null);action();};
+  const openContributions=()=>{
+   if(!groups.length)return;
+   const focus=pendingPoolDestination(groups);
+   if(focus)navigate(()=>onPools(focus));else setOpen("contributions");
+  };
   return <section className="section smart-insights">
     <div className="spread"><h2><Bell size={19}/> {t("Central de acompanhamento")}</h2><ActionButton className="secondary" onClick={()=>void check()} busy={!loading&&(syncing||checking)} disabled={loading}>{t("Conferir pendências")}</ActionButton></div>
     <div className={"insight-content"+(syncing||loading?" skeleton-mask":"")} aria-busy={syncing||loading} inert={syncing||loading}>
       <div className="insight-grid">
-        <button className="panel insight-action" onClick={onPrizes}><Trophy/><span><b>{winners.length}</b><small>{t("Prêmios sem resgate registrado")}</small></span></button>
-        <button className="panel insight-action" onClick={onPools}><Wallet/><span><b>{owed}</b><small>{t("Contribuições pendentes")}</small></span></button>
+        <button className="panel insight-action" disabled={!winners.length} onClick={onPrizes}><Trophy/><span><b>{winners.length}</b><small>{t("Prêmios sem resgate registrado")}</small></span>{winners.length>0&&<ChevronRight size={20} className="insight-chevron"/>}</button>
+        <button className="panel insight-action" disabled={!owed} onClick={openContributions}><Wallet/><span><b>{owed}</b><small>{t("Contribuições pendentes")}</small></span>{owed>0&&<ChevronRight size={20} className="insight-chevron"/>}</button>
       </div>
       {!!deadlines.length&&<p className="notice warning"><Clock size={17}/> {t(deadlines[0]<todayInBrazil()?"Prazo de resgate possivelmente vencido: {{date}}":"Próximo prazo estimado de resgate: {{date}}",{date:formatDate(deadlines[0])})} <a href="https://loterias.caixa.gov.br/Paginas/receba-seu-premio.aspx" target="_blank" rel="noreferrer">{t("Confirme na Caixa")}</a></p>}
       <div className="panel spending-chart">
@@ -68,9 +82,12 @@ export default function Insights({onGames,onPrizes,onPools,onCheck,syncing,loadi
         <small>{t("Valores históricos, não são previsão de ganhos.")}</small>
       </div>
     </div>
-    {open&&<Modal title={t("Conferir pendências")} close={()=>setOpen(false)}>
-      <PendingOverview counts={counts} checking={checking} result={result} onGames={()=>navigate(onGames)} onPrizes={()=>navigate(onPrizes)} onPools={()=>navigate(onPools)}/>
-      <div className="modal-actions pending-modal-actions"><ActionButton className="secondary" busy={checking} onClick={()=>void check()}><RefreshCw size={17}/>{t("Atualizar")}</ActionButton><button className="primary" onClick={()=>setOpen(false)}>{t("Fechar")}</button></div>
+    {open==="overview"&&<Modal title={t("Conferir pendências")} close={()=>setOpen(null)}>
+      <PendingOverview counts={counts} checking={checking} result={result} onGames={()=>navigate(onGames)} onPrizes={()=>navigate(onPrizes)} onPools={openContributions}/>
+      <div className="modal-actions pending-modal-actions"><ActionButton className="secondary" busy={checking} onClick={()=>void check()}><RefreshCw size={17}/>{t("Atualizar")}</ActionButton><button className="primary" onClick={()=>setOpen(null)}>{t("Fechar")}</button></div>
+    </Modal>}
+    {open==="contributions"&&<Modal title={t("Contribuições pendentes")} close={()=>setOpen(null)}>
+      <PendingContributionList groups={groups} onPool={focus=>navigate(()=>onPools(focus))}/>
     </Modal>}
   </section>;
 }

@@ -49,8 +49,10 @@ import {syncResults} from "../app/syncResults";
 
 import {ShareTabs,ReceivedPools,type RecordScope} from "./ReceivedShares";
 import type {ReceivedShare} from "../domain/sharedRecords";
+import {pendingContributions,type PendingPoolFocus} from "../domain/pendingContributions";
 
 type Props = {
+  pendingFocus?:PendingPoolFocus|null;
   receivedShares?:ReceivedShare[];receivedLoading?:boolean;receivedFailed?:boolean;refreshReceived?:()=>Promise<void>;pendingReceived?:number;onReceivedInvites?:()=>void;
   memberships:Memberships;onMemberRemove:(m:ParticipantRemoval)=>void;onGameShare:(target:Target)=>void;onManageParticipants?:(target:Target)=>void;
   onShare: (poolId:string)=>void;
@@ -66,7 +68,7 @@ const resultLabels = {
   review: "Conferência manual",
 };
 
-export default function Pools({ receivedShares=[],receivedLoading=false,receivedFailed=false,refreshReceived=async()=>{},pendingReceived=0,onReceivedInvites=()=>{},memberships,onMemberRemove,onGameShare,onManageParticipants=onGameShare,onShare,onRegister, onEditGame, onReviewGame }: Props) {
+export default function Pools({ pendingFocus=null,receivedShares=[],receivedLoading=false,receivedFailed=false,refreshReceived=async()=>{},pendingReceived=0,onReceivedInvites=()=>{},memberships,onMemberRemove,onGameShare,onManageParticipants=onGameShare,onShare,onRegister, onEditGame, onReviewGame }: Props) {
   const {t,i18n}=useTranslation();
   const [scope,setScope]=useState<RecordScope>("all");
   const [exportOpen, setExportOpen] = useState(false);
@@ -78,7 +80,11 @@ export default function Pools({ receivedShares=[],receivedLoading=false,received
   const v = useAppSelector((s) => s.vault);
   const pools = useMemo(() => poolSelectors.selectAll(v.pools), [v.pools]);
   const games = useMemo(() => gameSelectors.selectAll(v), [v]);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(pendingFocus?.poolId??null);
+  const [pendingOnly,setPendingOnly]=useState(!!pendingFocus);
+  const participantSection=useRef<HTMLDivElement>(null);
+  const highlightedParticipant=useRef<HTMLDivElement>(null);
+  const pendingScrollDone=useRef(false);
   const [edit, setEdit] = useState<Pool | true | null>(null);
   const [links, setLinks] = useState(false);
   const [costsOpen,setCostsOpen]=useState(false);
@@ -100,6 +106,20 @@ export default function Pools({ receivedShares=[],receivedLoading=false,received
   },[pool?.id,games]);
   const shareBased=usesShares(pool?.contributionMode);
   const roster=stats?.historicalParticipants??[];
+  const pendingMembers=pool&&stats?pendingContributions(pool,stats):[];
+  const pendingById=new Map(pendingMembers.map(m=>[m.participantId,m]));
+  const visibleRoster=pendingOnly?roster.filter(p=>pendingById.has(p.id)).sort((a,b)=>Number(b.id===pendingFocus?.participantId)-Number(a.id===pendingFocus?.participantId)):roster;
+  const focusedParticipant=pendingFocus?.participantId&&pendingById.has(pendingFocus.participantId)?pendingFocus.participantId:pendingMembers[0]?.participantId;
+  useEffect(()=>{
+    if(pendingScrollDone.current||!pendingFocus||pool?.id!==pendingFocus.poolId)return;
+    const frame=requestAnimationFrame(()=>{
+      const element=highlightedParticipant.current??participantSection.current;
+      if(!element)return;pendingScrollDone.current=true;
+      element.focus({preventScroll:true});
+      element.scrollIntoView({block:"center",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[pendingFocus,pool?.id]);
   const filtered = pools.filter(
     (p) =>
       p.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -110,6 +130,7 @@ export default function Pools({ receivedShares=[],receivedLoading=false,received
   const current = Math.min(page, Math.max(1, Math.ceil(filtered.length / 6)));
   const open = (id: string) => {
     setSelected(id);
+    setPendingOnly(false);
     setGamePage(1);
     setParticipantPage(1);
     setMessage([]);
@@ -293,7 +314,7 @@ export default function Pools({ receivedShares=[],receivedLoading=false,received
         <>
           <button
             className="text-btn pool-back"
-            onClick={() => setSelected(null)}
+            onClick={() => {setSelected(null);setPendingOnly(false);}}
           >
             <ChevronLeft size={17} />{" "}{t("Voltar aos bolões")}
           </button>
@@ -358,7 +379,7 @@ export default function Pools({ receivedShares=[],receivedLoading=false,received
               <small>{shareBased?t("{{count}} não atribuída(s)",{count:stats.unassignedShares}):t(divisionLabel(pool.contributionMode))}</small>
             </article>
           </div>
-          <div className="panel pool-participants">
+          <div className="panel pool-participants pending-participants-section" ref={participantSection} tabIndex={-1}>
             <div className="spread">
               <div>
                 <h2>{t("Participantes e rateio")}</h2>
@@ -370,6 +391,10 @@ export default function Pools({ receivedShares=[],receivedLoading=false,received
                 <Plus size={17} />{" "}{t("Gerenciar participantes")}
               </button>
             </div>
+            {(pendingMembers.length>0||pendingOnly)&&<div className="pending-participant-summary">
+              <div><strong>{pendingMembers.length?t("{{count}} contribuição(ões) pendente(s)",{count:pendingMembers.length}):t("Nenhuma contribuição pendente")}</strong><small>{t("Saldo a contribuir")}: {cash(pendingMembers.reduce((sum,m)=>sum+m.owedCents,0))}</small></div>
+              <button className="secondary" type="button" aria-pressed={pendingOnly} onClick={()=>{setPendingOnly(value=>!value);setParticipantPage(1);}}>{t(pendingOnly?"Mostrar todos":"Somente pendentes")}</button>
+            </div>}
             {!stats.completed && (
               <div className="notice warning">
                 {stats.linked.length
@@ -384,7 +409,7 @@ export default function Pools({ receivedShares=[],receivedLoading=false,received
             )}
             {stats.fixedBudget&&<PoolBudgetSummary plannedCents={stats.agreedTotal} costCents={stats.totalCost} showExplanation/>}
             {memberError&&<p className="notice warning">{t("Não foi possível concluir. Confira os dados e tente novamente.")}</p>}
-            {roster.length > 0 || stats.contribution.unassigned>0 || stats.payout.unassigned>0 || stats.unassignedShares>0 ? (
+            {visibleRoster.length > 0 || (!pendingOnly&&(stats.contribution.unassigned>0 || stats.payout.unassigned>0 || stats.unassignedShares>0)) ? (
               <div className="participant-table">
                 <div className="participant-table-header">
                   <span>{t("Participante")}</span>
@@ -394,21 +419,21 @@ export default function Pools({ receivedShares=[],receivedLoading=false,received
                     {stats.completed ? t("Prêmio calculado") : t("Prêmio conhecido")}
                   </span>
                 </div>
-                {roster
+                {visibleRoster
                   .slice(
                     (Math.min(
                       participantPage,
-                      Math.max(1, Math.ceil(roster.length / 10)),
+                      Math.max(1, Math.ceil(visibleRoster.length / 10)),
                     ) -
                       1) *
                       10,
                     Math.min(
                       participantPage,
-                      Math.max(1, Math.ceil(roster.length / 10)),
+                      Math.max(1, Math.ceil(visibleRoster.length / 10)),
                     ) * 10,
                   )
                   .map((p) => (
-                    <div className="participant-table-row" key={p.id}>
+                    <div className={"participant-table-row"+(pendingById.has(p.id)?" participant-pending-row":"")} key={p.id} ref={p.id===focusedParticipant?highlightedParticipant:undefined} tabIndex={pendingById.has(p.id)?-1:undefined} data-contribution-pending={pendingById.has(p.id)?"true":undefined}>
                       <div className="participant-name">
                         <span className="participant-avatar">
                           {p.name.charAt(0).toUpperCase()}
@@ -425,14 +450,14 @@ export default function Pools({ receivedShares=[],receivedLoading=false,received
                         {pool.participants.some(m=>m.id===p.id)?<>{shareBased&&p.shares}<small>{divisionPercent(pool,p).toLocaleString(i18n.resolvedLanguage,{maximumFractionDigits:2})}%</small></>:"—"}
                       </span>
                       <span data-label={t("Contribuição")}>
-                        {cash(stats.agreedByParticipant[p.id] ?? 0)}{stats.fixedBudget&&(stats.agreedByParticipant[p.id]??0)!==(stats.contribution.byParticipant[p.id]??0)&&<small>{t("Custo rateado")}: {cash(stats.contribution.byParticipant[p.id]??0)}</small>}
+                        {cash(stats.agreedByParticipant[p.id] ?? 0)}{pendingById.has(p.id)&&<small className="pending-balance">{t("Saldo a contribuir")}: {cash(pendingById.get(p.id)!.owedCents)}</small>}{stats.fixedBudget&&(stats.agreedByParticipant[p.id]??0)!==(stats.contribution.byParticipant[p.id]??0)&&<small>{t("Custo rateado")}: {cash(stats.contribution.byParticipant[p.id]??0)}</small>}
                       </span>
                       <strong data-label={t("Prêmio")}>
                         {cash(stats.payout.byParticipant[p.id] ?? 0)}
                       </strong>
                     </div>
                   ))}
-                {(stats.unassignedShares>0||stats.contribution.unassigned>0||stats.payout.unassigned>0) && (
+                {!pendingOnly&&(stats.unassignedShares>0||stats.contribution.unassigned>0||stats.payout.unassigned>0) && (
                   <div className="participant-table-row unassigned-row">
                     <div>{t(stats.fixedBudget?"Custo ou prêmio não atribuído":"Não atribuídas")}</div>
                     <span data-label={t(shareBased?"Cotas":"Percentual")}>{shareBased&&stats.unassignedShares?stats.unassignedShares:"—"}</span>
@@ -449,16 +474,16 @@ export default function Pools({ receivedShares=[],receivedLoading=false,received
               <div className="empty">
                 <Users size={26} />
                 <p>
-                  {t("Nenhum participante. Adicione as pessoas que fazem parte do bolão.")}
+                  {t(pendingOnly?"Nenhuma contribuição pendente":"Nenhum participante. Adicione as pessoas que fazem parte do bolão.")}
                 </p>
               </div>
             )}
             <Pagination
               page={Math.min(
                 participantPage,
-                Math.max(1, Math.ceil(roster.length / 10)),
+                Math.max(1, Math.ceil(visibleRoster.length / 10)),
               )}
-              total={roster.length}
+              total={visibleRoster.length}
               size={10}
               onChange={setParticipantPage}
             />

@@ -25,3 +25,13 @@ describe("pending review feedback",()=>{
   expect(html).toContain('aria-busy="true"');expect(html).not.toContain("Nenhuma pendência encontrada.");
  });
 });
+
+it("renders separate pool destinations with their pending member names and balances",async()=>{
+ const {PendingContributionList}=await import("./Insights");
+ const html=renderToStaticMarkup(<PendingContributionList groups={[
+  {poolId:"p1",poolName:"Comercial",members:[{participantId:"p",name:"Ana",owedCents:12000}]},
+  {poolId:"p2",poolName:"Família",members:[{participantId:"p",name:"Bia",owedCents:6000}]}
+ ]} onPool={noop}/>);
+ expect(html).toContain("Comercial");expect(html).toContain("Família");expect(html).toContain("Ana");expect(html).toContain("Bia");
+ expect((html.match(/pending-pool-link/g)||[]).length).toBe(2);
+});

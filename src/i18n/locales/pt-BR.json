@@ -528,5 +528,12 @@
   "{{count}} jogo(s)": "{{count}} jogo(s)",
   "Nenhum bolão compartilhado": "Nenhum bolão compartilhado",
   "Os bolões recebidos aparecem aqui após aceitar o convite.": "Os bolões recebidos aparecem aqui após aceitar o convite.",
-  "Comprovantes próprios e compartilhados": "Comprovantes próprios e compartilhados"
+  "Comprovantes próprios e compartilhados": "Comprovantes próprios e compartilhados",
+  "Todos": "Todos",
+  "{{count}} contribuição(ões) pendente(s)": "{{count}} contribuição(ões) pendente(s)",
+  "Nenhuma contribuição pendente": "Nenhuma contribuição pendente",
+  "Mostrar todos": "Mostrar todos",
+  "Somente pendentes": "Somente pendentes",
+  "Status do resgate": "Status do resgate",
+  "Todos os prêmios": "Todos os prêmios"
 }

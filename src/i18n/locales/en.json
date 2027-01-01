@@ -528,5 +528,12 @@
   "{{count}} jogo(s)": "{{count}} game(s)",
   "Nenhum bolão compartilhado": "No shared pools",
   "Os bolões recebidos aparecem aqui após aceitar o convite.": "Received pools appear here after you accept the invitation.",
-  "Comprovantes próprios e compartilhados": "Owned and shared receipts"
+  "Comprovantes próprios e compartilhados": "Owned and shared receipts",
+  "Todos": "All",
+  "{{count}} contribuição(ões) pendente(s)": "{{count}} outstanding contribution(s)",
+  "Nenhuma contribuição pendente": "No outstanding contributions",
+  "Mostrar todos": "Show all",
+  "Somente pendentes": "Pending only",
+  "Status do resgate": "Claim status",
+  "Todos os prêmios": "All prizes"
 }

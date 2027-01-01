@@ -24,3 +24,27 @@
 .pending-row-info b{font-size:21px;line-height:1.2}.pending-row-info small{font-size:13px;color:var(--muted);font-weight:400}
 .pending-row-empty{flex:0 0 18px}.pending-modal-actions{margin-top:16px}
 @media(max-width:500px){.insight-content,.smart-insights .insight-grid{gap:12px}.pending-row{padding:12px}}
+.insight-action>svg:first-child{flex-shrink:0}
+.insight-action>span{flex:1}
+.insight-action:disabled{opacity:1;cursor:default}
+.insight-action:not(:disabled):hover{border-color:#78a88b}
+.insight-action .insight-chevron{flex-shrink:0;color:var(--muted)}
+.pending-contribution-list{display:grid;gap:10px}
+.pending-pool-link{display:flex;align-items:center;text-align:left;width:100%;gap:12px;padding:14px;color:inherit;min-width:0}
+.pending-pool-link>svg{flex-shrink:0;color:var(--muted)}
+.pending-pool-info{display:grid;flex:1;gap:4px;min-width:0;overflow-wrap:anywhere}
+.pending-pool-info small{color:var(--muted);font-weight:400}
+.pending-pool-total{font-size:13px;color:var(--muted)}
+.pending-participants-section,.participant-pending-row{scroll-margin-top:100px}
+.pending-participants-section:focus,.participant-pending-row:focus{outline:0}
+.pending-participant-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid #dec791;border-radius:12px;background:#fff8e8;color:#76571c}
+.pending-participant-summary>div{display:grid;gap:4px}
+.pending-participant-summary small{color:inherit}
+.pending-participant-summary>.secondary{flex-shrink:0;font-size:13px;min-height:38px}
+.participant-table-row.participant-pending-row{background:#fff9eb;box-shadow:inset 3px 0 #c28b38}
+.participant-pending-row .pending-balance{font-weight:650;color:#815e1e;overflow-wrap:anywhere}
+.participant-pending-row:focus{box-shadow:inset 3px 0 #c28b38,inset 0 0 0 2px #c28b38}
+[data-theme="dark"] .pending-participant-summary{background:#393123;border-color:#79613a;color:#f4da9d}
+[data-theme="dark"] .participant-table-row.participant-pending-row{background:#352e22}
+[data-theme="dark"] .participant-pending-row .pending-balance{color:#f4d38a}
+@media(max-width:500px){.pending-participant-summary{padding:10px;gap:8px;flex-wrap:wrap}.pending-participant-summary>.secondary{width:100%}}

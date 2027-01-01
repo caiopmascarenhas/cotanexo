@@ -78,6 +78,7 @@ import {getReceiptFile} from "./services/cloudVault";
 import "./components/smart.css";
 import CleanupSettings from "./components/Cleanup/CleanupSettings";
 import {ActionButton} from "./components/Feedback/Feedback";
+import type {PendingPoolFocus} from "./domain/pendingContributions";
 import {ReceivedGameCard,ShareTabs,type RecordScope} from "./components/ReceivedShares";
 import {GameCardSkeleton} from "./components/Skeleton/Skeleton";
 type Page = "home" | "games" | "pools" | "results" | "prizes" | "settings" | "friends";
@@ -160,6 +161,7 @@ export default function App({loading=false}:{loading?:boolean}) {
     [accessibleGames,v.draws,sharedById],
   );
   const [recordScope,setRecordScope]=useState<RecordScope>("all");
+  const [poolFocus,setPoolFocus]=useState<PendingPoolFocus|null>(null);
   const sharedPending=inbox.items.filter(i=>i.recipient_id===account?.user.id&&i.status==="pending");
   const dataLoading=loading||inbox.loading;
   const [page, setPage] = useState<Page>("home"),
@@ -185,6 +187,7 @@ export default function App({loading=false}:{loading?:boolean}) {
     ),
     spent = registeredCost(accessibleGames),
     earned = won.reduce((s, r) => s + (r.a.prize ?? 0), 0);
+  const displayedPrizeRecords=filter==="unclaimed"?won.filter(r=>!r.shared&&!r.g.claimedAt):won;
   async function removeParticipant(){
     if(!memberRemove||memberBusy||!account)return;
     setMemberBusy(true);setMemberError(false);
@@ -215,6 +218,7 @@ export default function App({loading=false}:{loading?:boolean}) {
   const go = (p: Page) => {
     setMenuOpen(false);
     setPage(p);
+    setPoolFocus(null);
     setListPage(1);
     setFilter("all");
     setRecordScope("all");
@@ -290,7 +294,7 @@ export default function App({loading=false}:{loading?:boolean}) {
     ({ g, a, shared }) =>
       (recordScope==="all"||(recordScope==="shared"?!!shared:!shared)) &&
       (page !== "prizes" || a.status === "won") &&
-      (filter === "all" || (filter==="needs-review"?needsGameReview(a):a.status === filter)) &&
+      (filter === "all" || (filter==="needs-review"?needsGameReview(a):filter==="unclaimed"?!shared&&a.status==="won"&&!g.claimedAt:a.status === filter)) &&
       (modeFilter === "all" || displayMode(g.mode,g.contest) === modeFilter) &&
       (!search ||
         [modes[displayMode(g.mode,g.contest)].name, String(g.contest), g.note, g.numbers.join(" ")]
@@ -475,7 +479,7 @@ export default function App({loading=false}:{loading?:boolean}) {
             </div>
           )}
           {inbox.sharedFailed&&["home","games","pools","prizes"].includes(page)&&<div className="notice warning" role="alert">{t("Não foi possível atualizar os compartilhamentos.")} <ActionButton className="secondary" busy={inbox.loading} onClick={()=>void inbox.refresh()}>{t("Atualizar")}</ActionButton></div>}
-          {page === "home" && <><Home loading={dataLoading} hasGames={dataLoading||!!accessibleGames.length} recentGames={dataLoading?Array.from({length:2},(_,i)=><GameCardSkeleton key={i}/>):records.slice(0,4).map(renderGame)} stats={stats} onCreate={()=>setForm(true)} onResults={()=>go("results")} onGames={()=>go("games")}/><Insights onGames={()=>{go("games");setFilter("needs-review");}} onPrizes={()=>go("prizes")} onPools={()=>go("pools")} onCheck={()=>syncAll(true,false)} syncing={sync} loading={dataLoading} sharedGames={inbox.receivedGames.map(r=>r.game)}/></> }
+          {page === "home" && <><Home loading={dataLoading} hasGames={dataLoading||!!accessibleGames.length} recentGames={dataLoading?Array.from({length:2},(_,i)=><GameCardSkeleton key={i}/>):records.slice(0,4).map(renderGame)} stats={stats} onCreate={()=>setForm(true)} onResults={()=>go("results")} onGames={()=>go("games")}/><Insights onGames={()=>{go("games");setFilter("needs-review");}} onPrizes={()=>{go("prizes");setFilter("unclaimed");setRecordScope("own");}} onPools={focus=>{go("pools");setPoolFocus(focus);}} onCheck={()=>syncAll(true,false)} syncing={sync} loading={dataLoading} sharedGames={inbox.receivedGames.map(r=>r.game)}/></> }
           {(page === "games" || page === "prizes") && (
             <>
               <div className="page-head">
@@ -496,15 +500,15 @@ export default function App({loading=false}:{loading?:boolean}) {
                 <div className="total-banner">
                   <Trophy size={26} />
                   <div>
-                    <small>{t("Prêmios conhecidos")}</small>
-                    <strong>{money(earned)}</strong>
+                    <small>{t(filter==="unclaimed"?"Prêmios sem resgate registrado":"Prêmios conhecidos")}</small>
+                    <strong>{money(displayedPrizeRecords.reduce((sum,r)=>sum+(r.a.prize??0),0))}</strong>
                     <small>
-                      {t("{{count}} jogos premiados · valores pendentes não incluídos",{count:won.length})}
+                      {t("{{count}} jogos premiados · valores pendentes não incluídos",{count:displayedPrizeRecords.length})}
                     </small>
                   </div>
                 </div>
               )}
-              <ShareTabs scope={recordScope} onChange={scope=>{setRecordScope(scope);setListPage(1);}} own={records.filter(r=>!r.shared&&(page!=="prizes"||r.a.status==="won")).length} shared={records.filter(r=>r.shared&&(page!=="prizes"||r.a.status==="won")).length}/>
+              <ShareTabs scope={recordScope} onChange={scope=>{setRecordScope(scope);setListPage(1);if(scope==="shared"&&filter==="unclaimed")setFilter("all");}} own={records.filter(r=>!r.shared&&(page!=="prizes"||r.a.status==="won")).length} shared={records.filter(r=>r.shared&&(page!=="prizes"||r.a.status==="won")).length}/>
               {page==="games"&&sharedPending.length>0&&<div className="notice">{t("Convites pendentes: {{count}}",{count:sharedPending.length})} <button className="text-btn" onClick={()=>setInvites(true)}>{t("Convites")}</button></div>}
               <div className="filters panel">
                 <label>
@@ -551,6 +555,9 @@ export default function App({loading=false}:{loading?:boolean}) {
                     ))}
                   </Select>
                 )}
+                {page==="prizes"&&<Select aria-label={t("Status do resgate")} value={filter} onChange={e=>{setFilter(e.target.value);setListPage(1);if(e.target.value==="unclaimed")setRecordScope("own");}}>
+                  <option value="all">{t("Todos os prêmios")}</option><option value="unclaimed">{t("Prêmios sem resgate registrado")}</option>
+                </Select>}
               </div>
               
               <p className="muted">{t("{{count}} registro(s)",{count:filtered.length})}</p>
@@ -576,7 +583,7 @@ export default function App({loading=false}:{loading?:boolean}) {
             </>
           )}
           {page === "pools" && (
-            <Pools receivedShares={inbox.receivedShares.filter(s=>s.invite.kind==="pool")} receivedLoading={dataLoading} receivedFailed={inbox.sharedFailed} refreshReceived={inbox.refresh} pendingReceived={sharedPending.filter(i=>i.kind==="pool").length} onReceivedInvites={()=>setInvites(true)} memberships={memberships} onMemberRemove={requestMemberRemoval} onGameShare={setInvites} onManageParticipants={setManageTarget}
+            <Pools pendingFocus={poolFocus} receivedShares={inbox.receivedShares.filter(s=>s.invite.kind==="pool")} receivedLoading={dataLoading} receivedFailed={inbox.sharedFailed} refreshReceived={inbox.refresh} pendingReceived={sharedPending.filter(i=>i.kind==="pool").length} onReceivedInvites={()=>setInvites(true)} memberships={memberships} onMemberRemove={requestMemberRemoval} onGameShare={setInvites} onManageParticipants={setManageTarget}
               onShare={(id)=>setInvites({kind:"pool",id})}
               onRegister={(id) => {
                 setFormPoolId(id);

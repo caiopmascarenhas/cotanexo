@@ -528,5 +528,12 @@
   "{{count}} jogo(s)": "{{count}} juego(s)",
   "Nenhum bolão compartilhado": "No hay peñas compartidas",
   "Os bolões recebidos aparecem aqui após aceitar o convite.": "Las peñas recibidas aparecen aquí tras aceptar la invitación.",
-  "Comprovantes próprios e compartilhados": "Comprobantes propios y compartidos"
+  "Comprovantes próprios e compartilhados": "Comprobantes propios y compartidos",
+  "Todos": "Todos",
+  "{{count}} contribuição(ões) pendente(s)": "{{count}} contribución(es) pendiente(s)",
+  "Nenhuma contribuição pendente": "No hay contribuciones pendientes",
+  "Mostrar todos": "Mostrar todos",
+  "Somente pendentes": "Solo pendientes",
+  "Status do resgate": "Estado del cobro",
+  "Todos os prêmios": "Todos los premios"
 }
