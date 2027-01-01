@@ -1,11 +1,13 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {listFriends,type Friend} from "../services/friends";
-import {listInvites,INVITATIONS_CHANGED,type Invite} from "../services/invitations";
+import {listInvites,listReceivedItems,INVITATIONS_CHANGED,type Invite} from "../services/invitations";
 import {INBOX_CHANGED,notifyInboxChanged,pendingInvitationCounts} from "../services/inbox";
 import {supabase} from "../services/supabase";
 
-type State={scope:string|undefined;friends:Friend[];items:Invite[];loading:boolean;friendsFailed:boolean;invitesFailed:boolean};
-const blank=(scope:string|undefined):State=>({scope,friends:[],items:[],loading:!!scope,friendsFailed:false,invitesFailed:false});
+import {receivedCatalog,type ReceivedShare,type ReceivedGame} from "../domain/sharedRecords";
+
+type State={scope:string|undefined;friends:Friend[];items:Invite[];loading:boolean;friendsFailed:boolean;invitesFailed:boolean;sharedFailed:boolean;receivedShares:ReceivedShare[];receivedGames:ReceivedGame[]};
+const blank=(scope:string|undefined):State=>({scope,friends:[],items:[],loading:!!scope,friendsFailed:false,invitesFailed:false,sharedFailed:false,receivedShares:[],receivedGames:[]});
 export type InvitationInbox=State&{counts:ReturnType<typeof pendingInvitationCounts>;refresh:(visible?:boolean)=>Promise<void>};
 
 export function useInvitationInbox(userId:string|undefined):InvitationInbox{
@@ -24,14 +26,16 @@ export function useInvitationInbox(userId:string|undefined):InvitationInbox{
    running=(async()=>{
     do{
      queued=false;
-     const [friends,items]=await Promise.allSettled([listFriends(),listInvites()]);
+     const [friends,items,shared]=await Promise.allSettled([listFriends(),listInvites(),listReceivedItems()]);
+     let catalog={shares:[] as ReceivedShare[],games:[] as ReceivedGame[]},sharedFailed=items.status==="rejected"||shared.status==="rejected";
+     if(items.status==="fulfilled"&&shared.status==="fulfilled"){try{catalog=receivedCatalog(userId,items.value,shared.value);}catch{sharedFailed=true;}}
      if(!active)return;
      setState(old=>({
       scope:userId,
       friends:friends.status==="fulfilled"?friends.value:old.friends,
       items:items.status==="fulfilled"?items.value:old.items,
       friendsFailed:friends.status==="rejected",invitesFailed:items.status==="rejected",
-      loading:queued&&old.loading,
+      loading:queued&&old.loading,sharedFailed,receivedShares:catalog.shares,receivedGames:catalog.games,
      }));
     }while(active&&queued);
    })().finally(()=>{running=null;});

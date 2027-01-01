@@ -47,7 +47,11 @@ import PoolReceipts from "./PoolReceipts";
 import PoolLedger from "./PoolLedger";
 import {syncResults} from "../app/syncResults";
 
+import {ShareTabs,ReceivedPools,type RecordScope} from "./ReceivedShares";
+import type {ReceivedShare} from "../domain/sharedRecords";
+
 type Props = {
+  receivedShares?:ReceivedShare[];receivedLoading?:boolean;receivedFailed?:boolean;refreshReceived?:()=>Promise<void>;pendingReceived?:number;onReceivedInvites?:()=>void;
   memberships:Memberships;onMemberRemove:(m:ParticipantRemoval)=>void;onGameShare:(target:Target)=>void;onManageParticipants?:(target:Target)=>void;
   onShare: (poolId:string)=>void;
   onRegister: (poolId: string) => void;
@@ -62,8 +66,9 @@ const resultLabels = {
   review: "Conferência manual",
 };
 
-export default function Pools({ memberships,onMemberRemove,onGameShare,onManageParticipants=onGameShare,onShare,onRegister, onEditGame, onReviewGame }: Props) {
+export default function Pools({ receivedShares=[],receivedLoading=false,receivedFailed=false,refreshReceived=async()=>{},pendingReceived=0,onReceivedInvites=()=>{},memberships,onMemberRemove,onGameShare,onManageParticipants=onGameShare,onShare,onRegister, onEditGame, onReviewGame }: Props) {
   const {t,i18n}=useTranslation();
+  const [scope,setScope]=useState<RecordScope>("all");
   const [exportOpen, setExportOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const dispatch = useAppDispatch();
@@ -145,6 +150,9 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onManageP
               <Plus size={19} />{" "}{t("Registrar bolão")}
             </button>
           </div>
+          <ShareTabs scope={scope} onChange={setScope} own={pools.length} shared={receivedShares.length}/>
+          {scope!=="own"&&(scope==="shared"||receivedShares.length>0||receivedLoading||receivedFailed||pendingReceived>0)&&<ReceivedPools shares={receivedShares} draws={v.draws} loading={receivedLoading} failed={receivedFailed} refresh={refreshReceived} pending={pendingReceived} onInvites={onReceivedInvites}/>}
+          {scope!=="shared"&&(scope==="own"||pools.length>0||(!receivedShares.length&&!receivedLoading))&&<>
           <div className="pool-report-actions"><button className="secondary" onClick={()=>setImportOpen(true)}>{t("Importar planilhas Excel")}</button><button className="secondary" onClick={()=>setExportOpen(true)}>{t("Exportar bolões")}</button></div>
           {pools.length > 0 && (
             <div className="pool-overview">
@@ -279,6 +287,7 @@ export default function Pools({ memberships,onMemberRemove,onGameShare,onManageP
             size={6}
             onChange={setPage}
           />
+          </>}
         </>
       ) : (
         <>

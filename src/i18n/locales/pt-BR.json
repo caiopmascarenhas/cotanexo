@@ -515,5 +515,18 @@
   "Convites de jogos e bolões": "Convites de jogos e bolões",
   "Não foi possível consultar os convites de amizade.": "Não foi possível consultar os convites de amizade.",
   "Nenhum convite de amizade.": "Nenhum convite de amizade.",
-  "Convites pendentes: {{count}}": "Convites pendentes: {{count}}"
+  "Convites pendentes: {{count}}": "Convites pendentes: {{count}}",
+  "Origem dos registros": "Origem dos registros",
+  "Todos os registros": "Todos os registros",
+  "Próprios": "Próprios",
+  "Compartilhados": "Compartilhados",
+  "Compartilhado": "Compartilhado",
+  "Compartilhado por {{owner}}": "Compartilhado por {{owner}}",
+  "Bolões compartilhados": "Bolões compartilhados",
+  "Bolões que outras pessoas compartilharam com você.": "Bolões que outras pessoas compartilharam com você.",
+  "Não foi possível atualizar os compartilhamentos.": "Não foi possível atualizar os compartilhamentos.",
+  "{{count}} jogo(s)": "{{count}} jogo(s)",
+  "Nenhum bolão compartilhado": "Nenhum bolão compartilhado",
+  "Os bolões recebidos aparecem aqui após aceitar o convite.": "Os bolões recebidos aparecem aqui após aceitar o convite.",
+  "Comprovantes próprios e compartilhados": "Comprovantes próprios e compartilhados"
 }

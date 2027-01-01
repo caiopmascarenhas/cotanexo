@@ -6,7 +6,7 @@ import {useTranslation} from "react-i18next";
 import {Bell,Wallet,Trophy,Clock,TicketCheck,CheckCircle2,RefreshCw,ChevronRight} from "lucide-react";
 import {useAppSelector} from "../app/hooks";
 import {gameSelectors,poolSelectors} from "../features/vault";
-import {assess,key,money,registeredCost} from "../domain/lotteries";
+import {assess,key,money,registeredCost,type Game} from "../domain/lotteries";
 import {summarizePool} from "../domain/pools";
 import {claimDeadline,needsGameReview} from "../domain/synchronization";
 import {formatDate} from "../domain/contests";
@@ -35,16 +35,17 @@ export function PendingOverview({counts,checking,result,onGames,onPrizes,onPools
   </button>)}
  </div>;
 }
-export default function Insights({onGames,onPrizes,onPools,onCheck,syncing,loading=false}:{onGames:()=>void;onPrizes:()=>void;onPools:()=>void;onCheck:()=>Promise<CheckResult|null>;syncing:boolean;loading?:boolean}){
+export default function Insights({onGames,onPrizes,onPools,onCheck,syncing,loading=false,sharedGames=[]}:{onGames:()=>void;onPrizes:()=>void;onPools:()=>void;onCheck:()=>Promise<CheckResult|null>;syncing:boolean;loading?:boolean;sharedGames?:Game[]}){
   const {t}=useTranslation();
   const [open,setOpen]=useState(false),[checking,setChecking]=useState(false),[result,setResult]=useState<CheckResult|null|undefined>();
   const v=useAppSelector(s=>s.vault);
   const games=gameSelectors.selectAll(v),pools=poolSelectors.selectAll(v.pools);
+  const visibleGames=[...games,...sharedGames];
   const winners=games.filter(g=>assess(g,v.draws[key(g.mode,g.contest)]).status==="won"&&!g.claimedAt);
   const owed=pools.reduce((n,p)=>{const summary=summarizePool(p,games,v.draws);return n+summary.historicalParticipants.filter(m=>!m.contributionPaid&&(summary.agreedByParticipant[m.id]??0)>(p.transactions??[]).filter(e=>e.participantId===m.id&&e.kind==="contribution").reduce((sum,e)=>sum+e.amountCents,0)).length;},0);
-  const counts={games:games.filter(g=>needsGameReview(assess(g,v.draws[key(g.mode,g.contest)]))).length,prizes:winners.length,contributions:owed};
+  const counts={games:visibleGames.filter(g=>needsGameReview(assess(g,v.draws[key(g.mode,g.contest)]))).length,prizes:winners.length,contributions:owed};
   const deadlines=winners.flatMap(g=>{const d=claimDeadline(v.draws[key(g.mode,g.contest)]?.date);return d?[d]:[];}).sort();
-  const spent=registeredCost(games),known=games.reduce((sum,g)=>sum+(assess(g,v.draws[key(g.mode,g.contest)]).prize??0),0);
+  const spent=registeredCost(visibleGames),known=visibleGames.reduce((sum,g)=>sum+(assess(g,v.draws[key(g.mode,g.contest)]).prize??0),0);
   const max=Math.max(spent,known,1);
   async function check(){
    if(checking)return;

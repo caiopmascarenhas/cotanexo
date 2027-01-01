@@ -78,6 +78,7 @@ import {getReceiptFile} from "./services/cloudVault";
 import "./components/smart.css";
 import CleanupSettings from "./components/Cleanup/CleanupSettings";
 import {ActionButton} from "./components/Feedback/Feedback";
+import {ReceivedGameCard,ShareTabs,type RecordScope} from "./components/ReceivedShares";
 import {GameCardSkeleton} from "./components/Skeleton/Skeleton";
 type Page = "home" | "games" | "pools" | "results" | "prizes" | "settings" | "friends";
 const baseNav = [
@@ -152,11 +153,15 @@ export default function App({loading=false}:{loading?:boolean}) {
   const managedGame=manageTarget?.kind==="game"?v.entities[manageTarget.id]:undefined;
   const managedPool=manageTarget?.kind==="pool"?v.pools.entities[manageTarget.id]:undefined;
   const games = useMemo(() => gameSelectors.selectAll(v), [v]);
+  const sharedById = useMemo(()=>new Map(inbox.receivedGames.map(r=>[r.game.id,r])),[inbox.receivedGames]);
+  const accessibleGames = useMemo(()=>[...games,...inbox.receivedGames.map(r=>r.game)].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)),[games,inbox.receivedGames]);
   const records = useMemo(
-    () =>
-      games.map((g) => ({ g, a: assess(g, v.draws[key(g.mode, g.contest)]) })),
-    [games, v.draws],
+    () => accessibleGames.map((g) => ({g,a:assess(g,v.draws[key(g.mode,g.contest)]),shared:sharedById.get(g.id)})),
+    [accessibleGames,v.draws,sharedById],
   );
+  const [recordScope,setRecordScope]=useState<RecordScope>("all");
+  const sharedPending=inbox.items.filter(i=>i.recipient_id===account?.user.id&&i.status==="pending");
+  const dataLoading=loading||inbox.loading;
   const [page, setPage] = useState<Page>("home"),
     [form, setForm] = useState<Game | true | null>(null),
     [formPoolId, setFormPoolId] = useState<string | undefined>(undefined),
@@ -178,7 +183,7 @@ export default function App({loading=false}:{loading?:boolean}) {
     pending = records.filter(
       (r) => r.a.status === "pending" || r.a.status === "review",
     ),
-    spent = registeredCost(games),
+    spent = registeredCost(accessibleGames),
     earned = won.reduce((s, r) => s + (r.a.prize ?? 0), 0);
   async function removeParticipant(){
     if(!memberRemove||memberBusy||!account)return;
@@ -212,6 +217,7 @@ export default function App({loading=false}:{loading?:boolean}) {
     setPage(p);
     setListPage(1);
     setFilter("all");
+    setRecordScope("all");
     setModeFilter("all");
     setSearch("");
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -223,9 +229,9 @@ export default function App({loading=false}:{loading?:boolean}) {
   }
   async function syncAll(manual=true,reportGlobal=true) {
     if(!navigator.onLine){if(manual&&reportGlobal)setMessage([{key:"Sincronização indisponível. Tente novamente."}]);return null;}
-    if(manual){setSync(true);if(reportGlobal)setMessage([]);}
+    if(manual){setSync(true);if(reportGlobal)setMessage([]);void inbox.refresh();}
     try{
-      const {updated,errors,newWinners}=await syncResults({manual});
+      const {updated,errors,newWinners}=await syncResults({manual,additionalGames:inbox.receivedGames.map(r=>r.game)});
       if((manual&&reportGlobal)||(!manual&&newWinners))setMessage([
         {key:"{{count}} concurso(s) atualizado(s).",count:updated},
         ...(errors?[{key:"{{count}} não puderam ser consultados.",count:errors}]:[]),
@@ -240,11 +246,11 @@ export default function App({loading=false}:{loading?:boolean}) {
     }catch{if(manual&&reportGlobal)setMessage([{key:"Sincronização indisponível. Tente novamente."}]);return null;}finally{if(manual)setSync(false);}
   }
   useEffect(()=>{
-    const check=()=>{if(!loading&&document.visibilityState==="visible"&&games.length)void syncAll(false);};
+    const check=()=>{if(!loading&&document.visibilityState==="visible"&&accessibleGames.length)void syncAll(false);};
     check();const timer=window.setInterval(check,15*60_000);
     window.addEventListener("focus",check);window.addEventListener("online",check);
     return()=>{window.clearInterval(timer);window.removeEventListener("focus",check);window.removeEventListener("online",check);};
-  },[games.length,loading]);
+  },[accessibleGames.length,loading]);
   function backup() {
     const state = store.getState().vault;
     const blob = new Blob(
@@ -281,7 +287,8 @@ export default function App({loading=false}:{loading?:boolean}) {
     }
   }
   const filtered = records.filter(
-    ({ g, a }) =>
+    ({ g, a, shared }) =>
+      (recordScope==="all"||(recordScope==="shared"?!!shared:!shared)) &&
       (page !== "prizes" || a.status === "won") &&
       (filter === "all" || (filter==="needs-review"?needsGameReview(a):a.status === filter)) &&
       (modeFilter === "all" || displayMode(g.mode,g.contest) === modeFilter) &&
@@ -292,7 +299,7 @@ export default function App({loading=false}:{loading?:boolean}) {
           .includes(search.toLowerCase())),
   );
   const p = Math.min(listPage, Math.max(1, Math.ceil(filtered.length / 8)));
-  const renderGame = ({ g, a }: (typeof records)[number]) => (
+  const renderGame = ({ g, a, shared }: (typeof records)[number]) => shared ? <ReceivedGameCard key={g.id} record={shared} draw={v.draws[key(g.mode,g.contest)]} sync={sync}/> : (
     <article className={"game-card"+(sync?" skeleton-mask":"")} key={g.id} aria-busy={sync} inert={sync}>
       <div className="spread">
         <ModeTag mode={g.mode} contest={g.contest} />
@@ -378,7 +385,7 @@ export default function App({loading=false}:{loading?:boolean}) {
   const stats = [
     {
       label: t("Jogos registrados"),
-      value: String(games.length),
+      value: String(accessibleGames.length),
       icon: Ticket,
       small: t("{{count}} a conferir",{count:pending.length}),
     },
@@ -386,7 +393,7 @@ export default function App({loading=false}:{loading?:boolean}) {
       label: t("Valor registrado"),
       value: money(spent),
       icon: Wallet,
-      small: t("Valor integral dos comprovantes"),
+      small: t("Comprovantes próprios e compartilhados"),
     },
     {
       label: t("Jogos premiados"),
@@ -467,7 +474,8 @@ export default function App({loading=false}:{loading?:boolean}) {
               </button>
             </div>
           )}
-          {page === "home" && <><Home loading={loading} hasGames={loading||!!games.length} recentGames={loading?Array.from({length:2},(_,i)=><GameCardSkeleton key={i}/>):records.slice(0,4).map(renderGame)} stats={stats} onCreate={()=>setForm(true)} onResults={()=>go("results")} onGames={()=>go("games")}/><Insights onGames={()=>{go("games");setFilter("needs-review");}} onPrizes={()=>go("prizes")} onPools={()=>go("pools")} onCheck={()=>syncAll(true,false)} syncing={sync} loading={loading}/></> }
+          {inbox.sharedFailed&&["home","games","pools","prizes"].includes(page)&&<div className="notice warning" role="alert">{t("Não foi possível atualizar os compartilhamentos.")} <ActionButton className="secondary" busy={inbox.loading} onClick={()=>void inbox.refresh()}>{t("Atualizar")}</ActionButton></div>}
+          {page === "home" && <><Home loading={dataLoading} hasGames={dataLoading||!!accessibleGames.length} recentGames={dataLoading?Array.from({length:2},(_,i)=><GameCardSkeleton key={i}/>):records.slice(0,4).map(renderGame)} stats={stats} onCreate={()=>setForm(true)} onResults={()=>go("results")} onGames={()=>go("games")}/><Insights onGames={()=>{go("games");setFilter("needs-review");}} onPrizes={()=>go("prizes")} onPools={()=>go("pools")} onCheck={()=>syncAll(true,false)} syncing={sync} loading={dataLoading} sharedGames={inbox.receivedGames.map(r=>r.game)}/></> }
           {(page === "games" || page === "prizes") && (
             <>
               <div className="page-head">
@@ -479,7 +487,7 @@ export default function App({loading=false}:{loading?:boolean}) {
                       : t("Acompanhe os valores e resultados registrados.")}
                   </p>
                 </div>
-                <div className="page-actions"><ActionButton className="secondary" busy={sync} disabled={!games.length} onClick={()=>void syncAll()}>
+                <div className="page-actions"><ActionButton className="secondary" busy={sync} disabled={!accessibleGames.length} onClick={()=>void syncAll()}>
                   <RefreshCw size={18}/>{t("Conferir resultados")}
                 </ActionButton>
                 <button className="secondary" onClick={() => setExportOpen(true)}><ArrowDownToLine size={18}/> {t("Exportar jogos")}</button></div>
@@ -496,6 +504,8 @@ export default function App({loading=false}:{loading?:boolean}) {
                   </div>
                 </div>
               )}
+              <ShareTabs scope={recordScope} onChange={scope=>{setRecordScope(scope);setListPage(1);}} own={records.filter(r=>!r.shared&&(page!=="prizes"||r.a.status==="won")).length} shared={records.filter(r=>r.shared&&(page!=="prizes"||r.a.status==="won")).length}/>
+              {page==="games"&&sharedPending.length>0&&<div className="notice">{t("Convites pendentes: {{count}}",{count:sharedPending.length})} <button className="text-btn" onClick={()=>setInvites(true)}>{t("Convites")}</button></div>}
               <div className="filters panel">
                 <label>
                   <Search size={18} />
@@ -544,7 +554,7 @@ export default function App({loading=false}:{loading?:boolean}) {
               </div>
               
               <p className="muted">{t("{{count}} registro(s)",{count:filtered.length})}</p>
-              {filtered.length ? (
+              {dataLoading ? <div className="game-grid"><GameCardSkeleton/><GameCardSkeleton/></div> : filtered.length ? (
                 <div className="game-grid">
                   {filtered.slice((p - 1) * 8, p * 8).map(renderGame)}
                 </div>
@@ -566,7 +576,7 @@ export default function App({loading=false}:{loading?:boolean}) {
             </>
           )}
           {page === "pools" && (
-            <Pools memberships={memberships} onMemberRemove={requestMemberRemoval} onGameShare={setInvites} onManageParticipants={setManageTarget}
+            <Pools receivedShares={inbox.receivedShares.filter(s=>s.invite.kind==="pool")} receivedLoading={dataLoading} receivedFailed={inbox.sharedFailed} refreshReceived={inbox.refresh} pendingReceived={sharedPending.filter(i=>i.kind==="pool").length} onReceivedInvites={()=>setInvites(true)} memberships={memberships} onMemberRemove={requestMemberRemoval} onGameShare={setInvites} onManageParticipants={setManageTarget}
               onShare={(id)=>setInvites({kind:"pool",id})}
               onRegister={(id) => {
                 setFormPoolId(id);

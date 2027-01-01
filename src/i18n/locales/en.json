@@ -515,5 +515,18 @@
   "Convites de jogos e bolões": "Game and pool invitations",
   "Não foi possível consultar os convites de amizade.": "Could not load friend requests.",
   "Nenhum convite de amizade.": "No friend requests.",
-  "Convites pendentes: {{count}}": "Pending invitations: {{count}}"
+  "Convites pendentes: {{count}}": "Pending invitations: {{count}}",
+  "Origem dos registros": "Record source",
+  "Todos os registros": "All records",
+  "Próprios": "Owned",
+  "Compartilhados": "Shared",
+  "Compartilhado": "Shared",
+  "Compartilhado por {{owner}}": "Shared by {{owner}}",
+  "Bolões compartilhados": "Shared pools",
+  "Bolões que outras pessoas compartilharam com você.": "Pools that other people shared with you.",
+  "Não foi possível atualizar os compartilhamentos.": "Unable to update shared records.",
+  "{{count}} jogo(s)": "{{count}} game(s)",
+  "Nenhum bolão compartilhado": "No shared pools",
+  "Os bolões recebidos aparecem aqui após aceitar o convite.": "Received pools appear here after you accept the invitation.",
+  "Comprovantes próprios e compartilhados": "Owned and shared receipts"
 }

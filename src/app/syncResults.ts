@@ -2,15 +2,15 @@ import {store} from "./store";
 import {gameSelectors} from "../features/vault";
 import {pendingTargets} from "../domain/synchronization";
 import {lotteryApi} from "../services/lotteryApi";
-import {assess,key,contestMode} from "../domain/lotteries";
+import {assess,key,contestMode,type Game} from "../domain/lotteries";
 const lastAttempt=new Map<string,number>();
 let active:Promise<{updated:number;errors:number;newWinners:number}>|undefined;
-export function syncResults({manual=false,poolId}:{manual?:boolean;poolId?:string}={}):Promise<{updated:number;errors:number;newWinners:number}>{
-  if(active)return manual?active.then(()=>syncResults({manual,poolId})):active;
+export function syncResults({manual=false,poolId,additionalGames=[]}:{manual?:boolean;poolId?:string;additionalGames?:Game[]}={}):Promise<{updated:number;errors:number;newWinners:number}>{
+  if(active)return manual?active.then(()=>syncResults({manual,poolId,additionalGames})):active;
   active=(async()=>{
     let updated=0,errors=0;
     const state=store.getState().vault;
-    const games=gameSelectors.selectAll(state).filter(g=>!poolId||g.poolId===poolId);
+    const games=[...gameSelectors.selectAll(state).filter(g=>!poolId||g.poolId===poolId),...additionalGames];
     const previous=new Set(games.filter(g=>assess(g,state.draws[key(g.mode,g.contest)]).status==="won").map(g=>g.id));
     // For records without a draw date, first retrieve the latest published result of that modality.
     if(!manual){

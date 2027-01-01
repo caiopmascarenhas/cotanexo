@@ -515,5 +515,18 @@
   "Convites de jogos e bolões": "Invitaciones de jugadas y grupos",
   "Não foi possível consultar os convites de amizade.": "No se pudieron consultar las solicitudes de amistad.",
   "Nenhum convite de amizade.": "No hay solicitudes de amistad.",
-  "Convites pendentes: {{count}}": "Invitaciones pendientes: {{count}}"
+  "Convites pendentes: {{count}}": "Invitaciones pendientes: {{count}}",
+  "Origem dos registros": "Origen de los registros",
+  "Todos os registros": "Todos los registros",
+  "Próprios": "Propios",
+  "Compartilhados": "Compartidos",
+  "Compartilhado": "Compartido",
+  "Compartilhado por {{owner}}": "Compartido por {{owner}}",
+  "Bolões compartilhados": "Peñas compartidas",
+  "Bolões que outras pessoas compartilharam com você.": "Peñas que otras personas compartieron contigo.",
+  "Não foi possível atualizar os compartilhamentos.": "No se pudieron actualizar los registros compartidos.",
+  "{{count}} jogo(s)": "{{count}} juego(s)",
+  "Nenhum bolão compartilhado": "No hay peñas compartidas",
+  "Os bolões recebidos aparecem aqui após aceitar o convite.": "Las peñas recibidas aparecen aquí tras aceptar la invitación.",
+  "Comprovantes próprios e compartilhados": "Comprobantes propios y compartidos"
 }
